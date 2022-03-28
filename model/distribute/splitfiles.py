@@ -1,0 +1,130 @@
+
+import os, os.path
+import random
+import json
+import sys
+
+
+# simple version for working with CWD
+folder = "model\distribute\lobby_1\Annotations"
+
+newfolder = os.path.join(folder,"output")
+if not os.path.exists(newfolder):
+    print('creating', newfolder)
+    os.mkdir(newfolder)
+outputtxt = os.path.join(newfolder, 'test.txt')
+
+segmentid = 0
+segmentdict = {}
+segmentfile = os.path.join(newfolder, 'segments.json')
+packagedict = {}
+MAXBYTESIZE = 1024 * 1024
+
+filesinfolder = [name for name in os.listdir(folder) if os.path.isfile(os.path.join(folder, name)) and name.endswith('.txt')]
+print( len(filesinfolder))
+#print(sum(1 for line in open(filesinfolder[1])))
+# path joining version for other paths
+totallines = []
+for file in filesinfolder: 
+    linenumber = 1
+    segmentdict[segmentid] = file
+    filetext = open(os.path.join(folder, file), 'rb')
+    line = filetext.readline()
+    while(line):
+        totallines.append(line.replace('\n'.encode(), (' '+str(segmentid) + '\n').encode()))
+        linenumber += 1
+        
+        line = filetext.readline() 
+    print(file,linenumber, str(segmentid))
+    segmentid += 1
+    filetext.close()
+totallength = len(totallines)
+print(totallength)
+shuffledtotallines = totallines.copy()
+random.shuffle(shuffledtotallines)
+print('first',totallines[0])
+print('first',shuffledtotallines[0])
+for i in range(5):
+        print(totallines[i])
+        print(sys.getsizeof(totallines[i]))
+        print(shuffledtotallines[i])
+        print('-------------------------------------')
+
+print('type of line', type(totallines[0]),'length of line ',len(totallines[0]),'size of line',sys.getsizeof(totallines[0]))
+outputsize = 0
+outputfilenumber = 0
+outputfilelinenumber = 0
+currentfile = outputtxt
+outputfile = open(currentfile.replace('.txt', '_'+str(outputfilenumber) + '.txt'),'ab')
+print (len(shuffledtotallines[0]))
+for line in shuffledtotallines:
+    outputfile.write(line)
+    outputsize += len(line)
+    outputfilelinenumber += 1
+    if outputsize+64 > MAXBYTESIZE:
+        outputfile.close()
+        outputfilenumber += 1
+        currentfile = outputtxt
+        outputfile = open(currentfile.replace('.txt', '_'+str(outputfilenumber) + '.txt'),'ab')
+        print(outputfilenumber, outputsize, outputfilelinenumber)
+        outputsize = 0
+        outputfilelinenumber = 0
+outputfile.close()
+
+with open(segmentfile, "w") as jsonfile:
+    jsonfile.write(json.dumps(segmentdict,indent=4))
+
+""""
+aggregate = open(aggregatetxt,'w')
+aggregate.write(''.join(totallines))
+aggregate.close()
+
+aggregate = open(aggregatetxt,'r')
+aggregatelines = aggregate.readlines()
+
+# Data to be written
+dictionary ={
+    "name" : "sathiyajith",
+    "rollno" : 56,
+    "cgpa" : 8.6,
+    "phonenumber" : "9976770500"
+}
+  
+# Serializing json 
+json_object = json.dumps(dictionary, indent = 4)
+  
+# Writing to sample.json
+with open("sample.json", "w") as outfile:
+    outfile.write(json_object)
+
+"""
+""" with open("model\distribute\conferenceRoom_1.txt", "r") as f:
+    buff = []
+    i = 0
+    fileNumber = 0
+    for line in f:
+        if line.strip():  #skips the empty lines
+           buff.append(line)
+        if  i % 5000 == 0 and i > 1000000:
+            print(i)
+            output = open('model/distribute/SPLITconfRooms%d.txt' % fileNumber,'w')
+            output.write(''.join(buff))
+            output.close()
+            fileNumber += 1
+            buff = [] #buffer reset 
+        i+=1 
+
+with open(path, mode) as f:
+  line = f.readline()
+  while line:
+    f.tell() #returns the location of the next line
+    line = f.readline()
+
+"""        
+
+
+
+
+#aggregate.close()
+
+#os.remove(aggregatetxt)
