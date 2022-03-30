@@ -16,11 +16,11 @@ function initEventHandlers(gl, canvas) {
 	var qinc = new Quaternion();
 	qrot = qrot.make_rot_vec2vec(vec3(0, 0, 1), normalize(z_dir));
 	var qrot_inv = new Quaternion(qrot);
-	qrot_inv.invert();
 	up = qrot_inv.apply(up);
 	var dragging = false;         // Dragging or not
 	var lastX = -1, lastY = -1;   // Last position of the mouse
 	var current_action = 0;       // Actions: 0 - none, 1 - orbit, 2 - dolly, 3 - pan
+
 	canvas.onwheel = function(event){
 		eye_dist_pan[0] += (event.deltaY/1000) * eye_dist_pan[0]
 		eye_dist_pan[0] = Math.max(eye_dist_pan[0], 0.01);

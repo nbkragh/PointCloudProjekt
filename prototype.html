@@ -30,12 +30,13 @@
             gl_Position = P*V*M*a_Position;
 			//gl_PointSize = 25.0*(1.0-0.5*atan(gl_Position.z));
 			gl_PointSize =  10.0;
-			//if( a_TextureCoord >= 0.0){
+			if( a_TextureCoord >= 0.0){
 				v_Color = texelFetch(segmentColorTexture, ivec2(0,round(a_TextureCoord)), 0);
-			//}else{
+				v_Color.a = 1.0;
+			}else{
 				v_Color = a_RealColor;
 				v_Color.a = 1.0;
-			//}
+			}
 			
         }
     </script>

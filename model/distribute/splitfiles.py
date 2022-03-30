@@ -3,7 +3,7 @@ import os, os.path
 import random
 import json
 import sys
-
+import colorsys
 
 # simple version for working with CWD
 folder = "model\distribute\lobby_1\Annotations"
@@ -27,7 +27,11 @@ print( len(filesinfolder))
 totallines = []
 for file in filesinfolder: 
     linenumber = 1
-    segmentdict[segmentid] = file
+    color = list(colorsys.hls_to_rgb(segmentid*71/len(filesinfolder),0.5,0.7))
+    color[0] = round(color[0], 3)
+    color[1] = round(color[1], 3)
+    color[2] = round(color[2], 3)
+    segmentdict[segmentid] = color
     filetext = open(os.path.join(folder, file), 'rb')
     line = filetext.readline()
     while(line):
