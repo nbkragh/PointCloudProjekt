@@ -18,13 +18,11 @@ window.onload = function () {
     gl.Pvalues = perspective(30, 1, 1, 100);
 	
 	gl.buffers = {};
-	gl.bufferPointLimit = 10000000;
-	gl.data = null;
-	gl.objDoc = null;	
-	gl.modelReady = false;
+	gl.bufferPointLimit = 100000;
+	gl.downloadResult = null;	
+	gl.downloading = false;
 	gl.cameramoving = false;
 	gl.data = {};
-	gl.data.fill = 0;	//how many points has been filled into the data
 	gl.data.pointlimit = 5*gl.bufferPointLimit;
 	gl.data.indices = new Uint32Array(gl.bufferPointLimit);
 	gl.data.vertices = new Float32Array(gl.bufferPointLimit*3);
@@ -32,12 +30,16 @@ window.onload = function () {
 	gl.data.segmentColorIndices = new Float32Array(gl.bufferPointLimit);
 	gl.data.colorMap = Array();
 	gl.packageList = {};
+	gl.datalist = new List();
+	gl.bufferempty = true;
+	gl.lastdrawingsize = 0;
+	gl.nextPackage = 0;
 
 	initEventHandlers(gl, canvas);
 	gl.program = initShaders(gl, "vertex-shader", "fragment-shader");
-	var M = gl.getUniformLocation(gl.program, "M");
-    var V = gl.getUniformLocation(gl.program, "V");
-    var P = gl.getUniformLocation(gl.program, "P");
+	gl.M = gl.getUniformLocation(gl.program, "M");
+    gl.V = gl.getUniformLocation(gl.program, "V");
+    gl.P = gl.getUniformLocation(gl.program, "P");
 
 	initVertexBuffers(gl);
 	gl.useProgram(gl.program);
@@ -46,54 +48,19 @@ window.onload = function () {
 
 
 	var modelNumber = 1;
-	var path = "model/distribute/lobby_1/Annotations/output/test_";
-	readTXTdocument(gl,path,modelNumber);
+	var path = "model/distribute/lobby_1/Annotations/output/";
+	loadSegments(gl, path);
+	
+	//update(gl);
+	download(gl, path);
 	tick();
-    function tick() {
-		// if (gl.modelReady && !gl.cameramoving) {
-		if (gl.modelReady && !gl.cameramoving && modelNumber < 10) {
-		
-			console.log("modelReady, points: ",gl.numberofDataLines);
-			gl.objDoc = null;
-			updateBuffers(gl); 
-			readTXTdocument(gl, path, ++modelNumber);
-			
-			gl.modelReady = false;
-		
-			//console.log('loading') 
-		}else if(gl.cameramoving){
-	
-			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-
-			draw( 2000)
-		}
+	function tick(){
+		download(gl, path);
+		update(gl);
 		requestAnimationFrame(tick, canvas);
-    };
-
-	function draw(to){
-		gl.uniformMatrix4fv(M, false, flatten(gl.Mvalues));
-		gl.uniformMatrix4fv(V, false, flatten(gl.Vvalues));
-		gl.uniformMatrix4fv(P, false, flatten(gl.Pvalues));
-				
-		//gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-		gl.drawElements(gl.POINTS, to, gl.UNSIGNED_INT, 0);
 	}
-	
-	
-	/*var test = new List();
-	console.log('construct',test);
-	test.pop();
-	console.log('1 pop',test.datasize,test.head);
-	test.add('first');
-	console.log('1 add',test.datasize,test.head);
-	test.add('second');
-	console.log('2 add',test.datasize,test.head);
-	
-	test.add('thirdzzzzzzzzzzzzzzzzzzzzzzzzzzzzz');
-	console.log('3 add',test.datasize,test.head);
-	test.pop();
-	console.log('2 pop',test.datasize,test.head);
-	*/
+		//
+    
 }
 
 /////////////////////////////////////////////////////// VERTEX BUFFERS /////////////////////////////////
@@ -114,7 +81,6 @@ function initVertexBuffers(gl) {
 	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.index);
 	gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,gl.bufferPointLimit*Uint32Array.BYTES_PER_ELEMENT, gl.DYNAMIC_DRAW); //DYNAMIC_DRAW for buffersubdata
 	
-	gl.data.fill = 0;
 	return 0;
 }
 function initArrayBuffer(gl, buffer, data, num, type, attribute, program) {
@@ -140,7 +106,7 @@ function initArrayBuffer(gl, buffer, data, num, type, attribute, program) {
 
 	return true;
 }
-function updateBuffers(gl, to){
+function updateBuffers(gl, data){
 	gl.bindVertexArray(gl.buffers.vao);
 
 	//void gl.bufferSubData(target, dstByteOffset, ArrayBufferView srcData, srcOffset, length);
@@ -153,75 +119,27 @@ function updateBuffers(gl, to){
 			
 	gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.segmentColorIndices);
 	gl.bufferSubData(gl.ARRAY_BUFFER, 0,gl.data.segmentColorIndices);
-
-	//var indexOffset = gl.data.fill*Uint32Array.BYTES_PER_ELEMENT;
 	var indexOffset = 0;
 	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.index);
 	gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, indexOffset,gl.data.indices);
 
 	
-	console.log('gl.data.fill after',gl.data.fill);
-	return gl.data.fill;
 }
 
 //////////////////////////////////////////////// cloud loading //////////////////////
-var fileNumber = 0;
-async function readTXTdocument(gl, path, i){
+
+
+async function loadSegments(gl, path){
 	if(Object.keys(gl.data.colorMap).length == 0){
-		await fetch('model/distribute/lobby_1/Annotations/output/segments.json').then(response => {
+		await fetch(path+'segments.json').then(response => {
 			return response.json();
 		}).then( data =>{
 			Object.keys(data).forEach(key => {
 				gl.data.colorMap[key] = data[key];
 			});
-			//console.log(gl.data.colorMap)
+			console.log(gl.data.colorMap)
 			segmentColorsTexture(gl)
 		}); 
-		
-	}
-	if(Object.keys(gl.packageList).length === 0){
-		await fetch('packageslist.json').then(response => {
-			return response.json();
-		}).then( data =>{
-			gl.packageList = data;
-		}); 
-	}
-	var request = new XMLHttpRequest();
-	var file = path+i+".txt";
-	request.onreadystatechange = function () {
-		if (request.readyState === 4 && request.status !== 404) {
-			gl.objDoc = new OBJDoc(file);	// used as readyflag for the tick()
-			gl.objDoc.result = parseXYZData(request.response, gl);
-			if (gl.objDoc.result.length < 1) {
-				gl.objDoc = null; gl.data = null;
-				console.log(".txt file parsing error.");
-			}
-			todata(gl.objDoc.result, gl);
-			gl.modelReady = true;
-			
-		}else if (request.status == 404){
-			console.error("file doesnt exist");
-		}
-	}
-	request.open('GET', file, true);
-	request.send();
-
-	function parseXYZData(requestResponse, gl){
-		var lines = requestResponse.split('\n');
-		lines.push(null); 
-		var index = 0;
-		var result = new Array();
-		var line;         
-
-		while ((line = lines[index++]) != null) {
-			words = line.trim().split(/\s+/);
-			if(words[0][0] !== '#' && words.length >= 3){
-				words.forEach(word => {word = parseFloat(word);});
-				result.push(words);
-			}
-		}
-		gl.numberofDataLines = lines.length;
-		return result;
 	}
 	function segmentColorsTexture(gl){
 		segmentColors = Float32Array.from(gl.data.colorMap.flat());
@@ -240,6 +158,243 @@ async function readTXTdocument(gl, path, i){
 		//void gl.texSubImage2D(target, level, xoffset, yoffset, width, height, format, type, GLintptr offset);
 		//gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, segmentColors.length*Uint8Array.BYTES_PER_ELEMENT, gl.RGBA, gl.FLOAT, segmentColors);
 	}
+}
+
+function update(gl){
+	if(gl.datalist.datasize == 0){
+		return
+	}else if(gl.cameramoving){
+		if(gl.bufferempty){
+			gl.bufferempty = false;
+			const data = gl.datalist.pop();
+			setBuffers(gl, data);
+			draw(gl,data.length);
+		}else{
+			gl.packageList.started = false;
+			gl.nextPackage = 0;
+			draw(gl,gl.lastdrawingsize);
+		}
+	}else{
+		const data = gl.datalist.pop();
+		setBuffers(gl, data);
+		draw(gl,data.length);
+	}
+	function draw(gl, to){
+		gl.lastdrawingsize = to;
+		gl.uniformMatrix4fv(gl.M, false, flatten(gl.Mvalues));
+		gl.uniformMatrix4fv(gl.V, false, flatten(gl.Vvalues));
+		gl.uniformMatrix4fv(gl.P, false, flatten(gl.Pvalues));
+				
+		//gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+		gl.drawElements(gl.POINTS, to, gl.UNSIGNED_INT, 0);
+	}
+
+	function setBuffers(gl, data){
+		gl.bindVertexArray(gl.buffers.vao);
+
+		//void gl.bufferData(target, ArrayBufferView srcData, usage);
+		
+		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.vertices);
+		gl.bufferData(gl.ARRAY_BUFFER, data.vertices,gl.STATIC_DRAW );
+		
+		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.realColors);
+		gl.bufferData(gl.ARRAY_BUFFER, data.realColors,gl.STATIC_DRAW );
+				
+		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.segmentColorIndices);
+		gl.bufferData(gl.ARRAY_BUFFER, data.segmentColorIndices,gl.STATIC_DRAW);
+
+
+		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.index);
+		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.indices,gl.STATIC_DRAW);
+
+	}
+}
+
+async function download(gl, path){
+		gl.downloading = true;
+		if(Object.keys(gl.packageList).length === 0){
+			await fetch('packageslist.json').then(response => {
+				return response.json();
+			}, error => {
+				console.error('error fetching packageslist.json: ',error)
+			}).then( data =>{
+				gl.packageList = data;
+			}); 
+		}
+		if(gl.nextPackage < gl.packageList.files.length){ // more non-rendered packages ?
+			await fetch(path+gl.packageList.files[gl.nextPackage++].name).then(response => {
+				console.log('got package', response)
+				return response.text();
+			}, error => {
+				gl.downloadResult = null; gl.data = null;
+				console.error('error fetching text file: ',error)
+			}).then( text => {
+				gl.downloadResult = parsePackageData(text, gl);
+				while(!toBufferData(gl.downloadResult, gl)){ setTimeout(() =>{}, 100)}
+			})
+			console.log('done downloading file' )
+		}
+		gl.downloading = false;
+	
+
+	function parsePackageData(requestResponse, gl){
+		var lines = requestResponse.split('\n');
+		lines.push(null); 
+		var index = 0;
+		var result = new Array();
+		var line;         
+
+		while ((line = lines[index++]) != null) {
+			words = line.trim().split(/\s+/);
+			if(words[0][0] !== '#' && words.length >= 3){
+				words.forEach(word => {word = parseFloat(word);});
+				result.push(words);
+			}
+		}
+		gl.numberofDataLines = lines.length;
+		return result;
+	}
+	function toBufferData(result, gl){
+		if( gl.data.pointlimit - gl.datalist.datasize > result.length){ // er der plads til den nye data?
+			let verticeindex = 0
+			let colorindex =  0
+			for (let lineindex = 0; lineindex < result.length; lineindex++) {
+
+				gl.data.vertices[verticeindex++] = result[lineindex][0];
+				gl.data.vertices[verticeindex++] = result[lineindex][1];
+				gl.data.vertices[verticeindex++] = result[lineindex][2];
+				
+				gl.data.realColors[colorindex++] = 100/255;
+				gl.data.realColors[colorindex++] = 0;
+				gl.data.realColors[colorindex++] = 5/255;
+		
+				gl.data.indices[lineindex] = lineindex;
+				gl.data.segmentColorIndices[lineindex] = result[lineindex][6];
+				gl.data.length = lineindex;
+			}
+			gl.datalist.add(gl.data);
+			console.log('data loaded into datalist', gl.datalist.datasize, )
+			return true;		
+		}else {
+			return false;
+		}
+		
+	}
+}
+
+
+
+class List {
+	constructor(){
+		this.head = null;
+		this.datasize = 0;
+	}
+	add(data) {
+		var node = new Node(data);
+		var current;
+		if(this.head == null){
+			this.head = node;
+		}else{
+			current = this.head;
+			while (current.next) {
+				current = current.next;
+			}
+			current.next = node;
+		}
+		this.datasize += node.size;
+	}
+	pop(){
+		if(this.head == null){
+			return null;
+		}
+		var r = this.head;
+		
+		if (this.head.next !== null){
+			this.head = this.head.next;
+			this.datasize -= this.head.size;
+		}else{
+			this.head = null;
+			this.datasize = 0;
+		}
+		
+		return r.data;
+
+	}
+}
+class Node{
+	constructor(data){
+		this.data = data;
+		this.size = data.length;
+		this.next = null;
+		console.log('node size',this.size)
+	}		
+}
+			/*
+			var request = new XMLHttpRequest();
+			request.onreadystatechange = async function () {
+				if (request.readyState === 4 && request.status !== 404) {
+					gl.downloadResult = parsePackageData(request.response, gl);
+					if (gl.downloadResult < 1) {
+						gl.downloadResult = null; gl.data = null;
+						console.log(".txt file pdownload error.");
+					}
+					while(!toBufferData(gl.downloadResult, gl)){ setTimeout(() =>{}, 100)}
+					
+				}else if (request.status == 404){
+					console.error("file doesnt exist");
+				}
+			}
+			request.open('GET', , true);
+			request.send();
+			*/
+/*
+async function readTXTdocument(gl, path, i){
+	
+	if(Object.keys(gl.packageList).length === 0){
+		await fetch('packageslist.json').then(response => {
+			return response.json();
+		}).then( data =>{
+			gl.packageList = data;
+		}); 
+	}
+	var request = new XMLHttpRequest();
+	var file = path+i+".txt";
+	request.onreadystatechange = function () {
+		if (request.readyState === 4 && request.status !== 404) {
+			gl.objDoc = new OBJDoc(file);	// used as readyflag for the tick()
+			gl.objDoc.result = parsePackageData(request.response, gl);
+			if (gl.objDoc.result.length < 1) {
+				gl.objDoc = null; gl.data = null;
+				console.log(".txt file parsing error.");
+			}
+			todata(gl.objDoc.result, gl);
+			gl.modelReady = true;
+			
+		}else if (request.status == 404){
+			console.error("file doesnt exist");
+		}
+	}
+	request.open('GET', file, true);
+	request.send();
+
+	function parsePackageData(requestResponse, gl){
+		var lines = requestResponse.split('\n');
+		lines.push(null); 
+		var index = 0;
+		var result = new Array();
+		var line;         
+
+		while ((line = lines[index++]) != null) {
+			words = line.trim().split(/\s+/);
+			if(words[0][0] !== '#' && words.length >= 3){
+				words.forEach(word => {word = parseFloat(word);});
+				result.push(words);
+			}
+		}
+		gl.numberofDataLines = lines.length;
+		return result;
+	}
+	
 }
 
 
@@ -269,53 +424,6 @@ function todata(result, gl){
 	}
 
 }
-
-class List {
-	constructor(){
-		this.head = null;
-		this.datasize = 0;
-	}
-	add(data) {
-		var node = new Node(data);
-		var current;
-		if(this.head == null){
-			this.head = node;
-		}else{
-			current = this.head;
-			while (current.next) {
-				current = current.next;
-			}
-			current.next = node;
-		}
-		this.datasize += node.size;
-	}
-	pop(){
-		if(this.head == null){
-			return null;
-		}
-		var r = this.head;
-		
-		if (this.head.next !== null){
-			this.head = this.head.next;
-		}else{
-			this.head = null
-		}
-		this.datasize -= this.head.size;
-		return r.data;
-
-	}
-}
-class Node{
-	constructor(data){
-		this.data = data;
-		this.size = data.length;
-		this.next = null;
-	}		
-}
-
-
-	
-
 /*
 
 	function generateColor(id){
