@@ -26,6 +26,7 @@ function initEventHandlers(gl, canvas) {
 		eye_dist_pan[0] = Math.max(eye_dist_pan[0], 0.01);
 		gl.Vvalues = updateVvalues(at, eye_dist_pan, qrot);
 		event.preventDefault();
+		console.log("ZOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOM!")
 	}
 
 	canvas.oncontextmenu = function (ev) { ev.preventDefault(); };
@@ -91,7 +92,7 @@ function initEventHandlers(gl, canvas) {
 				
 			} 
 		}else{
-				gl.cameramoving = false;
+				//gl.cameramoving = false;
 			}
 	};
 function project_to_sphere(x, y) {
