@@ -26,7 +26,6 @@ function initEventHandlers(gl, canvas) {
 		eye_dist_pan[0] = Math.max(eye_dist_pan[0], 0.01);
 		gl.Vvalues = updateVvalues(at, eye_dist_pan, qrot);
 		event.preventDefault();
-		console.log("ZOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOM!")
 	}
 
 	canvas.oncontextmenu = function (ev) { ev.preventDefault(); };
@@ -57,7 +56,7 @@ function initEventHandlers(gl, canvas) {
 		var x = ev.clientX, y = ev.clientY;
 
 		var rect = ev.target.getBoundingClientRect();
-		
+		pickPixel(ev);
 		//document.getElementById("pointing").innerText = "x: "+X+"  y: "+Y;
 		if (dragging) {
 			var now = Date.now();
@@ -95,37 +94,50 @@ function initEventHandlers(gl, canvas) {
 				//gl.cameramoving = false;
 			}
 	};
-function project_to_sphere(x, y) {
-	var r = 2;
-	var d = Math.sqrt(x * x + y * y);
-	var t = r * Math.sqrt(2);
-	var z;
-	if (d < r) // Inside sphere
-		z = Math.sqrt(r * r - d * d);
-	else if (d < t)
-		z = 0;
-	else       // On hyperbola
-		z = t * t / d;
-	return z;
-}
+	function project_to_sphere(x, y) {
+		var r = 2;
+		var d = Math.sqrt(x * x + y * y);
+		var t = r * Math.sqrt(2);
+		var z;
+		if (d < r) // Inside sphere
+			z = Math.sqrt(r * r - d * d);
+		else if (d < t)
+			z = 0;
+		else       // On hyperbola
+			z = t * t / d;
+		return z;
+	}
 
-function updateVvalues(lookat, eye_dist_pan, qrot){
-	qrot = qrot.multiply(qinc);
-	var rot_up = qrot.apply(up);
-	var right = qrot.apply(vec3(1, 0, 0));
+	function updateVvalues(lookat, eye_dist_pan, qrot){
+		qrot = qrot.multiply(qinc);
+		var rot_up = qrot.apply(up);
+		var right = qrot.apply(vec3(1, 0, 0));
 
-	var centre = vec3(
-		lookat[0] - right[0] * eye_dist_pan[1] - rot_up[0] * eye_dist_pan[2],
-		lookat[1] - right[1] * eye_dist_pan[1] - rot_up[1] * eye_dist_pan[2],
-		lookat[2] - right[2] * eye_dist_pan[1] - rot_up[2] * eye_dist_pan[2]
-	);
-	var rot_eye = qrot.apply(vec3(0, 0, eye_dist_pan[0]));
-	gl.cameramoving = true;
-	
-	return lookAt(
-		vec3(rot_eye[0] + centre[0], rot_eye[1] + centre[1], rot_eye[2] + centre[2]),
-		vec3(centre[0], centre[1], centre[2]),
-		vec3(rot_up[0], rot_up[1], rot_up[2])
-	);
-}
+		var centre = vec3(
+			lookat[0] - right[0] * eye_dist_pan[1] - rot_up[0] * eye_dist_pan[2],
+			lookat[1] - right[1] * eye_dist_pan[1] - rot_up[1] * eye_dist_pan[2],
+			lookat[2] - right[2] * eye_dist_pan[1] - rot_up[2] * eye_dist_pan[2]
+		);
+		var rot_eye = qrot.apply(vec3(0, 0, eye_dist_pan[0]));
+		gl.cameramoving = true;
+		
+		return lookAt(
+			vec3(rot_eye[0] + centre[0], rot_eye[1] + centre[1], rot_eye[2] + centre[2]),
+			vec3(centre[0], centre[1], centre[2]),
+			vec3(rot_up[0], rot_up[1], rot_up[2])
+		);
+	}
+
+	canvas.onclick = pickPixel;
+	function pickPixel(event) {
+		var rect = event.target.getBoundingClientRect();
+		var x = event.clientX - rect.left;
+		var y = rect.bottom - event.clientY;
+		var colorHit = new Uint8Array(4);
+		gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, colorHit);
+		document.getElementById("sample").style.backgroundColor = 
+			"rgba("+colorHit[0].toString()+", "+colorHit[1].toString()+", "+colorHit[2].toString()+", "+(colorHit[3]/255).toString()+")";
+
+		console.log("colorhit",colorHit);
+	}
 }
