@@ -11,13 +11,12 @@
 
 	<script id="vertex-shader" type="x-shader/x-vertex">#version 300 es
 		precision highp float; 
-        in vec4 a_Position;
-        in vec4 a_RealColor;
-		in vec4 a_GroupColor;
+        layout(location = 0) in vec4 a_Position;
+        layout(location = 1) in vec4 a_RealColor;
 		out vec4 v_Color;
 
 		uniform sampler2D segmentColorTexture;
-		in float a_TextureCoord;
+		layout(location = 2) in float a_TextureCoord;
 		
 		uniform mat4 P;
         uniform mat4 V;
@@ -25,7 +24,7 @@
 
         void main(){
             gl_Position = P*V*M*a_Position;
-			gl_PointSize = 40.0*(1.0-0.55*atan(gl_Position.z));
+			gl_PointSize = 40.0*(1.0-0.53*atan(gl_Position.z));
 			if(a_TextureCoord >= 0.0){
 				v_Color = texelFetch(segmentColorTexture, ivec2(0,round(a_TextureCoord)), 0);
 				v_Color.a = 1.0;
@@ -36,6 +35,45 @@
         }
     </script>
     <script id="fragment-shader" type="x-shader/x-fragment">#version 300 es
+		precision highp float; 
+        in vec4 v_Color;
+		out vec4 FragColor;
+
+		void main() {
+            float dist = distance(gl_PointCoord, vec2(0.5, 0.5));
+			if(dist < 0.25) {
+				FragColor = vec4(v_Color.x,v_Color.y,v_Color.z, 1.0);
+			} else {
+				discard; 
+			}
+        } 
+	  </script>
+	  <!--  ///////////////////////////////////////////////////////////////////////////////////-->
+	  <script id="picking-vertex-shader" type="x-shader/x-vertex">#version 300 es
+		precision highp float; 
+        layout(location = 0) in vec4 a_Position;
+        //layout(location = 1) in vec4 a_RealColor;
+		out vec4 v_Color;
+
+		uniform sampler2D segmentColorTexture;
+		layout(location = 2) in float a_TextureCoord;
+		
+		uniform mat4 P;
+        uniform mat4 V;
+        uniform mat4 M;
+
+        void main(){
+            gl_Position = P*V*M*a_Position;
+			gl_PointSize = 40.0*(1.0-0.53*atan(gl_Position.z));
+			if(a_TextureCoord >= 0.0){
+				v_Color = vec4(0.0,0.0,0.0,1.0);
+				v_Color.x = a_TextureCoord/255.0;
+			}else{
+				v_Color = vec4(0.5,0.5,0.5,0.5);
+			}
+        }
+    </script>
+    <script id="picking-fragment-shader" type="x-shader/x-fragment">#version 300 es
 		precision highp float; 
         in vec4 v_Color;
 		out vec4 FragColor;
@@ -69,7 +107,9 @@
 	<br>
     
 	<canvas id="c"  width="1024" height="768"></canvas>
+	<p id="sampleid"></p>
 	<br><div id="sample" style="width:100px;height:100px;margin:auto; border:5px grey solid"></div>
+	
 	<br>
 </body>
 

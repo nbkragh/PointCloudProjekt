@@ -21,7 +21,7 @@ packagedict = {}
 MAXBYTESIZE = 1024 * 1024
 
 filesinfolder = [name for name in os.listdir(folder) if os.path.isfile(os.path.join(folder, name)) and name.endswith('.txt')]
-print( len(filesinfolder))
+print('files in folder: '+str(len(filesinfolder)))
 #print(sum(1 for line in open(filesinfolder[1])))
 # path joining version for other paths
 totallines = []
@@ -35,9 +35,15 @@ for file in filesinfolder:
     filetext = open(os.path.join(folder, file), 'rb')
     line = filetext.readline()
     while(line):
-        totallines.append(line.replace('\n'.encode(), (' '+str(segmentid) + '\n').encode()))
+        #line = line.replace('\n'.encode(), ().encode()).decode()
+        words = line.split()
+        words[3] = str(round(float(words[3])/255,3))
+        words[4] = str(round(float(words[4])/255,3))
+        words[5] = str(round(float(words[5])/255,3))
+        words.append(' '+str(segmentid) + '\n')
+        newstring = (words[0].decode()+' '+words[1].decode()+' '+words[2].decode()+' '+words[3]+' '+words[4]+' '+words[5]+' '+words[6]).encode()       
+        totallines.append(newstring)
         linenumber += 1
-        
         line = filetext.readline() 
     print(file,linenumber, str(segmentid))
     segmentid += 1

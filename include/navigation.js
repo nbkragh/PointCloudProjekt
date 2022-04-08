@@ -128,16 +128,25 @@ function initEventHandlers(gl, canvas) {
 		);
 	}
 
-	canvas.onclick = pickPixel;
+	canvas.onclick = changeSegment;
+
+	function changeSegment(event){
+		updateColorTexture(gl,0,1);
+	}
+
 	function pickPixel(event) {
 		var rect = event.target.getBoundingClientRect();
 		var x = event.clientX - rect.left;
 		var y = rect.bottom - event.clientY;
-		var colorHit = new Uint8Array(4);
-		gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, colorHit);
-		document.getElementById("sample").style.backgroundColor = 
+		var colorHit = new Uint8Array(1);
+		
+		gl.bindFramebuffer(gl.FRAMEBUFFER, gl.pickingFrameBuffer);
+		gl.readPixels(x, y, 1, 1, gl.RED, gl.UNSIGNED_BYTE, colorHit);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		/*document.getElementById("sample").style.backgroundColor = 
 			"rgba("+colorHit[0].toString()+", "+colorHit[1].toString()+", "+colorHit[2].toString()+", "+(colorHit[3]/255).toString()+")";
 
-		console.log("colorhit",colorHit);
+		*/
+		document.getElementById("sampleid").innerHTML = colorHit;
 	}
 }
