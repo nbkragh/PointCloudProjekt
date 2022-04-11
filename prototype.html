@@ -7,6 +7,7 @@
     <script src="include/webgl-utils.js"></script>
     <script src="include/quaternion.js"></script>
     <script src="include/OBJParser_edit.js"></script>
+	<script src="include/classes.js"></script>
 	<script src="include/navigation.js"></script>
 
 	<script id="vertex-shader" type="x-shader/x-vertex">#version 300 es
@@ -98,16 +99,37 @@
 			width:1024;
 			height:768;
 		}
+		#segmenttiles {
+			position: absolute;
+			top: 0;
+			list-style-type: none;
+			list-style-position: inside;
+			padding: 0;
+			margin: 0;
+		}
+		#segmenttiles> li:first-child{
+			color:aliceblue;
+		}
+		.segmenttile{
+			width: auto;
+			height: 25px;
+			padding: 0;
+			display: flex;
+			flex-direction: row;
+			justify-content: space-between;
+		}
+
 	</style>
 </head>
 <body>
 
     <h3> &ThickSpace; Prototype &ThickSpace; </h3>
 	<br>
+	<ul id="segmenttiles" ></ul>
 	<canvas id="c"  width="1024" height="768"></canvas>
-	<div id="sampleid"></div>
-	<div id="segmenttiles" style="width:1024px;margin:auto;"></div>
-	<br><div id="sample" style="width:100px;height:100px;margin:auto; border:5px grey solid"></div>
+	
+	
+	<br><div id="sample" style="width:100px;height:100px;margin:auto; border:5px grey solid"><div id="sampleid"></div></div>
 	
 	<br>
 </body>

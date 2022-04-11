@@ -14,9 +14,10 @@ if not os.path.exists(newfolder):
     os.mkdir(newfolder)
 outputtxt = os.path.join(newfolder, 'test.txt')
 
-segmentid = 0
+segmentid = 1
 segmentdict = {}
-segmentfile = os.path.join(newfolder, 'segments.json')
+segmentdict[0] = {'name': 'no annotation', 'color':[0.0,0.0,0.0]}
+segmentfile = os.path.join(newfolder, 'annotations.json')
 packagedict = {}
 MAXBYTESIZE = 1024 * 1024
 
@@ -31,7 +32,7 @@ for file in filesinfolder:
     color[0] = round(color[0], 3)
     color[1] = round(color[1], 3)
     color[2] = round(color[2], 3)
-    segmentdict[segmentid] = color
+    segmentdict[segmentid] = {'name':file.replace('.txt', ''), 'color':color}
     filetext = open(os.path.join(folder, file), 'rb')
     line = filetext.readline()
     while(line):
@@ -80,7 +81,7 @@ for line in shuffledtotallines:
         outputsize = 0
         outputfilelinenumber = 0
 outputfile.close()
-
+print(segmentdict)
 with open(segmentfile, "w") as jsonfile:
     jsonfile.write(json.dumps(segmentdict,indent=4))
 
