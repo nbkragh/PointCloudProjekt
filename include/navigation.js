@@ -128,9 +128,5 @@ function initEventHandlers(gl, canvas) {
 		);
 	}
 
-	canvas.onclick = changeSegment;
-
-	
-
-	
+	canvas.onclick = changeSegmentColor;	
 }

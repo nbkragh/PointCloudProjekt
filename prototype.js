@@ -5,6 +5,8 @@ window.onload = function () {
     if (!gl) {
         console.log("no gl : " + gl)
     }
+    if (!gl.getExtension('EXT_color_buffer_float')) {console.log('Warning: Unable to use extension EXT_color_buffer_float');}
+
 	gl.enable(gl.DEPTH_TEST);
 	gl.clearColor(1.0, 1.0, 1.0, 0.0);
 	
@@ -29,8 +31,10 @@ window.onload = function () {
 	gl.data.realColors = new Float32Array(gl.bufferPointLimit*3);
 	gl.data.segmentColorIndices = new Float32Array(gl.bufferPointLimit);
 	gl.data.hashIds = new BigInt64Array(gl.bufferPointLimit);
+	gl.data.singlePointVertices = Float32Array.from([0,0,0,0,0,0]); 
+	gl.data.singlePointColors = Float32Array.from([1,0,0,0,0,1]);
 	gl.data.colorMap = Array();
-	gl.changeColorTo = Float32Array.from([0.0,0.0,0.0])
+	gl.changeColorTo = [0.0,0.0,0.0];
 	gl.packageList = {};
 	gl.datalist = new List();
 	gl.bufferempty = true;
@@ -38,30 +42,13 @@ window.onload = function () {
 	gl.nextPackage = 0;
 
 	initEventHandlers(gl, canvas);
-	gl.program = initShaders(gl, "vertex-shader", "fragment-shader");
-	gl.M = gl.getUniformLocation(gl.program, "M");
-    gl.V = gl.getUniformLocation(gl.program, "V");
-    gl.P = gl.getUniformLocation(gl.program, "P");
-	gl.useProgram(gl.program);
-	gl.uniformMatrix4fv(gl.M, false, flatten(gl.Mvalues));
-	gl.uniformMatrix4fv(gl.P, false, flatten(gl.Pvalues));
-	
-	gl.picking_program = initShaders(gl, "picking-vertex-shader", "picking-fragment-shader");
-	gl.pM = gl.getUniformLocation(gl.picking_program, "M");
-    gl.pV = gl.getUniformLocation(gl.picking_program, "V");
-    gl.pP = gl.getUniformLocation(gl.picking_program, "P");
-	gl.useProgram(gl.picking_program);
-	gl.uniformMatrix4fv(gl.pM, false, flatten(gl.Mvalues));
-	gl.uniformMatrix4fv(gl.pP, false, flatten(gl.Pvalues));
-	
+	initBuffers(gl);
 
-	initVertexBuffers(gl);
-	gl.bindVertexArray(gl.buffers.vao);
-	initPickingFrameBuffer(gl, canvas);
 	var path = "model/distribute/lobby_1/Annotations/output/";
 	loadSegments(gl, path);
 	
-	//update(gl);
+	initPickingFrameBuffer(gl, canvas);
+	
 	tick();
 	function tick(){
 		if(!gl.downloading) download(gl, path);
@@ -77,29 +64,28 @@ window.onload = function () {
 			let data = gl.datalist.pop();
 			if(data !== null){
 				setBuffers(gl, data);
-				draw(gl,data.length);
+				drawCloudData(gl,data.length);
 			}
 		}
 		if(gl.cameramoving){
 			//console.log('camera is moving')
 			gl.packageList.started = false;
 			gl.nextPackage = 0;
-
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, gl.pickingFrameBuffer);
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-			draw(gl,gl.lastdrawingsize);
+			drawCloudData(gl,gl.lastdrawingsize);
 			gl.cameramoving = false;
 		}else if(gl.datalist.datasize > 0){
 			//console.log('business as usual')
 			const data = gl.datalist.pop();
 			setBuffers(gl, data);
-			draw(gl,data.length);
+			drawCloudData(gl,data.length);
 		
 		} 
 		function setBuffers(gl, data){
-			gl.bindVertexArray(gl.buffers.vao);
+			gl.bindVertexArray(gl.buffers.cloudVAO);
 
 			//void gl.bufferData(target, ArrayBufferView srcData, usage);
 			
@@ -115,23 +101,25 @@ window.onload = function () {
 			gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.index);
 			gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.indices,gl.STATIC_DRAW);
 
+			
+
 		}	
-		function draw(gl, to){
+		function drawCloudData(gl, to){
 			gl.lastdrawingsize = to;
 			gl.useProgram(gl.program);
+			gl.bindVertexArray(gl.buffers.cloudVAO);
 			gl.uniformMatrix4fv(gl.V, false, flatten(gl.Vvalues));
 			gl.drawElements(gl.POINTS, to, gl.UNSIGNED_INT, 0);
 			
 			gl.useProgram(gl.picking_program);
 			gl.uniformMatrix4fv(gl.pV, false, flatten(gl.Vvalues));
 			gl.bindFramebuffer(gl.FRAMEBUFFER, gl.pickingFrameBuffer);
-			
-			//gl.viewport(0, 0, canvas.width, canvas.height);
 			gl.drawElements(gl.POINTS, to, gl.UNSIGNED_INT, 0);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
 		}
 	}
-	var testi = true;
+	var printtest = true;
 	const stepSize = 2;
 	const invStepSize = 1/stepSize;
 	const offset = [0,0,0];
@@ -153,7 +141,6 @@ window.onload = function () {
 		}
 		if(gl.nextPackage < gl.packageList.files.length){ // more non-rendered packages ?
 			await fetch(path+gl.packageList.files[gl.nextPackage++].name).then(response => {
-				//console.log('got package', response.url.substring(response.url.length-5))
 				return response.text();
 			}, error => {
 				gl.downloadResult = null; gl.data = null;
@@ -216,8 +203,8 @@ window.onload = function () {
 			}
 			gl.datalist.add(gl.data);
 			
-			if(testi){
-				testi = false;
+			if(printtest){
+				printtest = false;
 				console.log(hashtestobject)
 			}
 		}
@@ -244,6 +231,7 @@ window.onload = function () {
 }
 async function loadSegments(gl, path){
 	if(Object.keys(gl.data.colorMap).length == 0){
+		gl.downloading = true;
 		await fetch(path+'annotations.json').then(response => {
 			return response.json();
 		}).then( data =>{
@@ -253,6 +241,7 @@ async function loadSegments(gl, path){
 			});
 			console.log(gl.data.colorMap)
 			initSegmentColorsTexture(gl)
+			gl.downloading = false;
 		}); 
 	}
 	function initSegmentColorsTexture(gl){
@@ -268,14 +257,8 @@ async function loadSegments(gl, path){
 		//gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, segmentColors.length*Uint8Array.BYTES_PER_ELEMENT, gl.RGBA, gl.FLOAT, segmentColors);
 		
 	}
-	function setSegmentColorsTexture(gl){
-		segmentColors = Float32Array.from(gl.data.colorMap.flat());
-		gl.useProgram(gl.program);
-		gl.activeTexture(gl.TEXTURE0);
-		gl.bindTexture(gl.TEXTURE_2D,gl.segmentIndexTexture);
-		// void gl.texImage2D(target, level, internalformat, width, height, border, format, type, ImageData source);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, 1,  segmentColors.length/3, 0, gl.RGB, gl.FLOAT, segmentColors);
-	}
+
+
 	function addAnnotationColorLI(id, name, color){
 		var container = document.getElementById("segmenttiles");
 		var newSegmentTile = document.createElement("li");
@@ -288,38 +271,50 @@ async function loadSegments(gl, path){
 		button.onclick = segmentButtonOnclick;
 		newSegmentTile.appendChild(button);
 		container.appendChild(newSegmentTile);
+
+		function segmentButtonOnclick(event){
+			var color = gl.data.colorMap[event.target.parentElement.id.split("_")[1]];
+			console.log(color);
+			console.log('toggle single ?', document.getElementById('toggle_single').checked)
+			gl.changeColorTo = color;
+		}
 	}
 
-	function segmentButtonOnclick(event){
-		
-		var color = gl.data.colorMap[event.target.parentElement.id.split("_")[1]];
-		console.log(color);
-		gl.changeColorTo = Float32Array.from(color)
-	}
+	
 }
-
-function changeSegment(event){
+// Brugt af canvas.onclick i navigation.js
+function changeSegmentColor(event){
 	if(!gl.cameramoving){
-		p = pickPixel(event);
-		p < 255 ? updateColorTexture(gl,p,gl.changeColorTo) : 0 ;
+		segmentColorIndex = pickPixel(event);
+		if(segmentColorIndex < 255){
+			console.log(gl.data.colorMap[segmentColorIndex],gl.changeColorTo)  
+			gl.data.colorMap[segmentColorIndex] = gl.changeColorTo;
+			console.log(gl.data.colorMap[segmentColorIndex],gl.changeColorTo) 
+			setSegmentColorsTexture(gl);
+		}
 	}
 }
-function updateColorTexture(gl, segmentColorIndex, newColor){
-		gl.activeTexture(gl.TEXTURE0);
-		gl.bindTexture(gl.TEXTURE_2D,gl.segmentIndexTexture);
-		//void gl.texSubImage2D(target, level, xoffset, yoffset          , width, height, format , type    , GLintptr offset);
-		gl.texSubImage2D(gl.TEXTURE_2D, 0    , 0      , segmentColorIndex,  1   , 1     , gl.RGB , gl.FLOAT, newColor );
-		gl.cameramoving = true;
-		
+function setSegmentColorsTexture(gl){
+	segmentColors = Float32Array.from(gl.data.colorMap.flat());
+	gl.useProgram(gl.program);
+	gl.activeTexture(gl.TEXTURE0);
+	gl.bindTexture(gl.TEXTURE_2D,gl.segmentIndexTexture);
+	// void gl.texImage2D(target, level, internalformat, width, height, border, format, type, ImageData source);
+	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, 1,  segmentColors.length/3, 0, gl.RGB, gl.FLOAT, segmentColors);
+	gl.cameramoving = true;
 }
+
+
+//////////////////////////////////////////////////////////////////////////// PICKING
+
 function pickPixel(event) {
 	var rect = event.target.getBoundingClientRect();
 	var x = event.clientX - rect.left;
 	var y = rect.bottom - event.clientY;
-	var segmentColorIndex = new Uint8Array(1);
+	var segmentColorIndex = new Float32Array(4);
 	
 	gl.bindFramebuffer(gl.FRAMEBUFFER, gl.pickingFrameBuffer);
-	gl.readPixels(x, y, 1, 1, gl.RED, gl.UNSIGNED_BYTE, segmentColorIndex);
+	gl.readPixels(x, y, 1, 1, gl.RGBA, gl.FLOAT, segmentColorIndex);
 	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
 	csscolor = segmentColorIndex < 255 ?  "rgb("+(gl.data.colorMap[segmentColorIndex][0]*255).toString()+", "
@@ -327,9 +322,17 @@ function pickPixel(event) {
 		+(gl.data.colorMap[segmentColorIndex][2]*255).toString()+")" : "rgb(0,0,0)";
 
 	document.getElementById("sample").style.backgroundColor = csscolor
-
-	
+	console.log(segmentColorIndex)
+	gl.data.singlePointVertices = Float32Array.from([segmentColorIndex[0],segmentColorIndex[1],segmentColorIndex[2]]);
 	document.getElementById("sample").innerHTML = segmentColorIndex;
+
+	gl.useProgram(gl.singles_program);
+	gl.bindVertexArray(gl.buffers.singlesVAO);
+	gl.uniformMatrix4fv(gl.sV, false, flatten(gl.Vvalues));
+	gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
+	gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices,gl.STATIC_DRAW );
+	
+	gl.drawElements(gl.POINTS, 1, gl.UNSIGNED_SHORT, 0);
 	return segmentColorIndex;
 }
 function initPickingFrameBuffer(gl,canvas){
@@ -341,12 +344,13 @@ function initPickingFrameBuffer(gl,canvas){
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-	// define size and format of level 0
+	
+	
 	const level = 0;
-	const internalFormat = gl.R8;
+	const internalFormat = gl.RGBA32F;
 	const border = 0;
-	const format = gl.RED;
-	const type = gl.UNSIGNED_BYTE;
+	const format = gl.RGBA;
+	const type = gl.FLOAT;
 	const data = null;
 	gl.texImage2D(gl.TEXTURE_2D, level, internalFormat,
 					width, height, border,
@@ -372,11 +376,22 @@ function initPickingFrameBuffer(gl,canvas){
 }
 
 
-/////////////////////////////////////////////////////// VERTEX BUFFERS /////////////////////////////////
+///////////////////////////////////////////////////////  BUFFERS /////////////////////////////////
 
-function initVertexBuffers(gl) {
-	gl.buffers.vao = gl.createVertexArray()
-	gl.bindVertexArray(gl.buffers.vao);
+function initBuffers(gl) {
+
+	//////////////////////////////////////////////// CANVAS
+
+	gl.program = initShaders(gl, "vertex-shader", "fragment-shader");
+	gl.M = gl.getUniformLocation(gl.program, "M");
+    gl.V = gl.getUniformLocation(gl.program, "V");
+    gl.P = gl.getUniformLocation(gl.program, "P");
+	gl.useProgram(gl.program);
+	gl.uniformMatrix4fv(gl.M, false, flatten(gl.Mvalues));
+	gl.uniformMatrix4fv(gl.P, false, flatten(gl.Pvalues));
+	
+	gl.buffers.cloudVAO = gl.createVertexArray()
+	gl.bindVertexArray(gl.buffers.cloudVAO);
 
 	gl.buffers.vertices = gl.createBuffer();
 	if (!initArrayBuffer(gl,gl.buffers.vertices, gl.bufferPointLimit*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_Position', gl.program)) {return -1}
@@ -385,10 +400,54 @@ function initVertexBuffers(gl) {
 	gl.buffers.segmentColorIndices = gl.createBuffer();
 	if (!initArrayBuffer(gl, gl.buffers.segmentColorIndices, gl.bufferPointLimit*Float32Array.BYTES_PER_ELEMENT, 1, gl.FLOAT, 'a_TextureCoord', gl.program)) {return -1}
 	
+	
 	gl.buffers.index = gl.createBuffer();
 	if (!gl.buffers.index) return -1;
 	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.index);
 	gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,gl.bufferPointLimit*Uint32Array.BYTES_PER_ELEMENT, gl.DYNAMIC_DRAW); //DYNAMIC_DRAW for buffersubdata
+
+	
+	//////////////////////////////////////// SINGLES
+	
+	gl.singles_program = initShaders(gl, "singles-vertex-shader", "singles-fragment-shader");
+	gl.sM = gl.getUniformLocation(gl.singles_program, "M");
+    gl.sV = gl.getUniformLocation(gl.singles_program, "V");
+    gl.sP = gl.getUniformLocation(gl.singles_program, "P");
+	gl.useProgram(gl.singles_program);
+	gl.uniformMatrix4fv(gl.sM, false, flatten(gl.Mvalues));
+	gl.uniformMatrix4fv(gl.sP, false, flatten(gl.Pvalues));
+
+	gl.buffers.singlesVAO = gl.createVertexArray()
+	gl.bindVertexArray(gl.buffers.singlesVAO);
+
+	gl.buffers.singlePointVertices = gl.createBuffer()
+	if (!initArrayBuffer(gl,gl.buffers.singlePointVertices, 2*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_Position', gl.singles_program)) {return -1}
+	gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
+	gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices,gl.STATIC_DRAW );
+	
+	gl.buffers.singlePointColors = gl.createBuffer();
+	if (!initArrayBuffer(gl,gl.buffers.singlePointColors, 2*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_RealColor', gl.singles_program)) {return -1}
+	gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointColors);
+	gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointColors,gl.STATIC_DRAW );
+	
+
+	gl.buffers.singlesIndex = gl.createBuffer();
+	if (!gl.buffers.singlesIndex) return -1;
+	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlesIndex);
+	var singepointelement = Uint16Array.from([0,1])
+	gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,singepointelement, gl.STATIC_DRAW); 
+	
+
+
+	//////////////////////////////// PICKING
+
+	gl.picking_program = initShaders(gl, "picking-vertex-shader", "picking-fragment-shader");
+	gl.pM = gl.getUniformLocation(gl.picking_program, "M");
+    gl.pV = gl.getUniformLocation(gl.picking_program, "V");
+    gl.pP = gl.getUniformLocation(gl.picking_program, "P");
+	gl.useProgram(gl.picking_program);
+	gl.uniformMatrix4fv(gl.pM, false, flatten(gl.Mvalues));
+	gl.uniformMatrix4fv(gl.pP, false, flatten(gl.Pvalues));
 
 	return 0;
 
@@ -416,208 +475,3 @@ function initVertexBuffers(gl) {
 		return true;
 	}
 }
-			/*
-			var request = new XMLHttpRequest();
-			request.onreadystatechange = async function () {
-				if (request.readyState === 4 && request.status !== 404) {
-					gl.downloadResult = parsePackageData(request.response, gl);
-					if (gl.downloadResult < 1) {
-						gl.downloadResult = null; gl.data = null;
-						console.log(".txt file pdownload error.");
-					}
-					while(!toBufferData(gl.downloadResult, gl)){ setTimeout(() =>{}, 100)}
-					
-				}else if (request.status == 404){
-					console.error("file doesnt exist");
-				}
-			}
-			request.open('GET', , true);
-			request.send();
-			*/
-/*
-async function readTXTdocument(gl, path, i){
-	
-	if(Object.keys(gl.packageList).length === 0){
-		await fetch('packageslist.json').then(response => {
-			return response.json();
-		}).then( data =>{
-			gl.packageList = data;
-		}); 
-	}
-	var request = new XMLHttpRequest();
-	var file = path+i+".txt";
-	request.onreadystatechange = function () {
-		if (request.readyState === 4 && request.status !== 404) {
-			gl.objDoc = new OBJDoc(file);	// used as readyflag for the tick()
-			gl.objDoc.result = parsePackageData(request.response, gl);
-			if (gl.objDoc.result.length < 1) {
-				gl.objDoc = null; gl.data = null;
-				console.log(".txt file parsing error.");
-			}
-			todata(gl.objDoc.result, gl);
-			gl.modelReady = true;
-			
-		}else if (request.status == 404){
-			console.error("file doesnt exist");
-		}
-	}
-	request.open('GET', file, true);
-	request.send();
-
-	function parsePackageData(requestResponse, gl){
-		var lines = requestResponse.split('\n');
-		lines.push(null); 
-		var index = 0;
-		var result = new Array();
-		var line;         
-
-		while ((line = lines[index++]) != null) {
-			words = line.trim().split(/\s+/);
-			if(words[0][0] !== '#' && words.length >= 3){
-				words.forEach(word => {word = parseFloat(word);});
-				result.push(words);
-			}
-		}
-		gl.numberofDataLines = lines.length;
-		return result;
-	}
-	
-}
-
-
-function todata(result, gl){
-	let verticeindex = gl.data.fill*3;
-	let colorindex =  gl.data.fill*3;
-	for (let lineindex = 0; lineindex < result.length; lineindex++) {
-		gl.data.vertices[verticeindex++] = result[lineindex][0];
-		gl.data.vertices[verticeindex++] = result[lineindex][1];
-		gl.data.vertices[verticeindex++] = result[lineindex][2];
-		
-		gl.data.realColors[colorindex++] = 100/255;
-		gl.data.realColors[colorindex++] = 0;
-		gl.data.realColors[colorindex++] = 5/255;
-
-		gl.data.indices[gl.data.fill] = gl.data.fill;
-		gl.data.segmentColorIndices[gl.data.fill] = result[lineindex][6];
-		gl.data.fill++;
-	}
-	function idToIntColor(id){
-		return [((id>>16) & 0xFF),((id>>8) & 0xFF),(id & 0xFF)];
-	}
-	
-	function idToNormalizedFloatColor(id){
-		var color = idToIntColor(id);
-		return [color[0]/0xFF,color[1]/0xFF,color[2]/0xFF];
-	}
-
-}
-/*
-
-	function generateColor(id){
-		const color = (new KolorWheel([id*71,50,50])).getRgb();
-		color.push(255);
-		return color;
-	}
-
-	const stepSize = 2;
-	const invStepSize = 1/stepSize;
-	const offset = [0,0,0];
-	const niveau = 0;
-	function hashPointTo64bit(point){
-		return 
-			(BigInt((point[0] - offset[0]) * invStepSize) << 40) |
-			(BigInt((point[1] - offset[1]) * invStepSize) << 20) |
-			BigInt((point[2] - offset[2]) * invStepSize)
-
-	}
-function initSegmentColorIndex(gl, texturesize){
-	gl.useProgram(gl.program);
-	gl.segmentIndexTexture = gl.createTexture();
-	gl.activeTexture(gl.TEXTURE0);
-	gl.bindTexture(gl.TEXTURE_2D,gl.segmentIndexTexture);
-	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1,  texturesize, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-	gl.uniform1i(gl.getUniformLocation(gl.program, "segmentColorTexture"), 0);
-	//gl.generateMipmap(gl.TEXTURE_2D);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
-}
- 
-function todata(result, gl){
-	let verticeindex = (gl.data.fill-1)*3;
-	let indicesindex = gl.data.fill-1;
-	for (let lineindex = 0; lineindex < gl.numberofDataLines; lineindex++) {
-
-		gl.data.indices[indicesindex++] = indicesindex+lineindex;
-		const lineindexoffset = lineindex*gl.numberofLineWords;
-
-		gl.data.vertices[verticeindex++] = result[lineindexoffset];
-		gl.data.vertices[verticeindex++] = result[lineindexoffset+1];
-		gl.data.vertices[verticeindex++] = result[lineindexoffset+2];
-
-		//testing
-		var color = idToNormalizedFloatColor(fileNumber++);
-		gl.data.realColors[verticeindex++] = color[0];
-		gl.data.realColors[verticeindex++] = color[1];
-		gl.data.realColors[verticeindex++] = color[2];
-		
-		data.realColors[realcolorindex++] = result[lineindexoffset+3]/255;
-		data.realColors[realcolorindex++] = result[lineindexoffset+4]/255;
-		data.realColors[realcolorindex++] = result[lineindexoffset+5]/255;
-		
-		gl.data.fill++;
-	}
-
-	function idToIntColor(id){
-		return [((id>>16) & 0xFF),((id>>8) & 0xFF),(id & 0xFF)];
-	}
-	
-	function idToNormalizedFloatColor(id){
-		var color = idToIntColor(id);
-		return [color[0]/0xFF,color[1]/0xFF,color[2]/0xFF];
-	}
-
-	function generateColor(id){
-		const color = (new KolorWheel([id*71,50,50])).getRgb();
-		color.push(255);
-		return color;
-	}
-	function initSegmentColorIndex(gl, texturesize){
-		gl.useProgram(gl.program);
-		gl.segmentIndexTexture = gl.createTexture();
-		gl.activeTexture(gl.TEXTURE0);
-		gl.bindTexture(gl.TEXTURE_2D,groupIndexTexture);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1,  texturesize, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-		gl.uniform1i(gl.getUniformLocation(gl.program, "segmentColorTexture"), 0);
-		//gl.generateMipmap(gl.TEXTURE_2D);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
-	}
-	
-	function addGroupColorsToTexture(gl, groupColorIdStart, groupColors){
-		gl.activeTexture(gl.TEXTURE0);
-		groupColor = Uint8Array.from(groupColors.flat());
-		gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, groupColorIdStart, 1, groupColors.length, gl.RGBA, gl.UNSIGNED_BYTE, groupColors);
-	}
-
-	const stepSize = 2;
-	const invStepSize = 1/stepSize;
-	const offset = [0,0,0];
-	const niveau = 0;
-	function hashPointTo64bit(point){
-		return 
-			(BigInt((point[0] - offset[0]) * invStepSize) << 40) |
-			(BigInt((point[1] - offset[1]) * invStepSize) << 20) |
-			BigInt((point[2] - offset[2]) * invStepSize)
-
-	}
-	
-
-} */
-
-
