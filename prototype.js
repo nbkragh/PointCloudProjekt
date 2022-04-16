@@ -15,7 +15,7 @@ window.onload = function () {
 	gl.nav.at = vec3(0, 1,-2);
 	gl.nav.up = vec3(0.0, 1.0, 0.0);
 	
-	gl.Mvalues = mult(rotateX(90),rotateZ(90)); 
+	gl.Mvalues = mult(rotateX(90),rotateZ(90));
     gl.Vvalues = lookAt(gl.nav.eye, gl.nav.at, gl.nav.up);
     gl.Pvalues = perspective(30, 1, 1, 100);
 	
@@ -40,13 +40,14 @@ window.onload = function () {
 	gl.bufferempty = true;
 	gl.lastdrawingsize = 0;
 	gl.nextPackage = 0;
+	gl.history;
+
 
 	initEventHandlers(gl, canvas);
 	initBuffers(gl);
 
 	var path = "model/distribute/lobby_1/Annotations/output/";
 	loadSegments(gl, path);
-	
 	initPickingFrameBuffer(gl, canvas);
 	
 	tick();
@@ -180,9 +181,9 @@ window.onload = function () {
 			let colorindex =  0
 			for (let lineindex = 0; lineindex < result.length; lineindex++) {
 
-				gl.data.vertices[verticeindex++] = result[lineindex][0];
-				gl.data.vertices[verticeindex++] = result[lineindex][1];
-				gl.data.vertices[verticeindex++] = result[lineindex][2];
+				gl.data.vertices[verticeindex++] = parseFloat(result[lineindex][0]).toPrecision(4);
+				gl.data.vertices[verticeindex++] = parseFloat(result[lineindex][1]).toPrecision(4);
+				gl.data.vertices[verticeindex++] = parseFloat(result[lineindex][2]).toPrecision(4);
 				
 				gl.data.realColors[colorindex++] = result[lineindex][3];
 				gl.data.realColors[colorindex++] = result[lineindex][4];
@@ -235,13 +236,18 @@ async function loadSegments(gl, path){
 		await fetch(path+'annotations.json').then(response => {
 			return response.json();
 		}).then( data =>{
+			var names = Array();
 			Object.keys(data).forEach(key => {
 				gl.data.colorMap[key] = data[key].color;
-				addAnnotationColorLI(key,data[key].name, data[key].color);
+				names[key] =  data[key].name;
+				addAnnotationColorLI(key,data[key].name, [...data[key].color]);
 			});
 			console.log(gl.data.colorMap)
 			initSegmentColorsTexture(gl)
 			gl.downloading = false;
+			gl.history = new History(gl.data.colorMap, names,null);
+			
+		console.log(gl.history)
 		}); 
 	}
 	function initSegmentColorsTexture(gl){
@@ -275,24 +281,11 @@ async function loadSegments(gl, path){
 		function segmentButtonOnclick(event){
 			var color = gl.data.colorMap[event.target.parentElement.id.split("_")[1]];
 			console.log(color);
-			console.log('toggle single ?', document.getElementById('toggle_single').checked)
 			gl.changeColorTo = color;
 		}
 	}
 
 	
-}
-// Brugt af canvas.onclick i navigation.js
-function changeSegmentColor(event){
-	if(!gl.cameramoving){
-		segmentColorIndex = pickPixel(event);
-		if(segmentColorIndex < 255){
-			console.log(gl.data.colorMap[segmentColorIndex],gl.changeColorTo)  
-			gl.data.colorMap[segmentColorIndex] = gl.changeColorTo;
-			console.log(gl.data.colorMap[segmentColorIndex],gl.changeColorTo) 
-			setSegmentColorsTexture(gl);
-		}
-	}
 }
 function setSegmentColorsTexture(gl){
 	segmentColors = Float32Array.from(gl.data.colorMap.flat());
@@ -311,20 +304,22 @@ function pickPixel(event) {
 	var rect = event.target.getBoundingClientRect();
 	var x = event.clientX - rect.left;
 	var y = rect.bottom - event.clientY;
-	var segmentColorIndex = new Float32Array(4);
+	var texel = new Float32Array(4);
 	
 	gl.bindFramebuffer(gl.FRAMEBUFFER, gl.pickingFrameBuffer);
-	gl.readPixels(x, y, 1, 1, gl.RGBA, gl.FLOAT, segmentColorIndex);
+	gl.readPixels(x, y, 1, 1, gl.RGBA, gl.FLOAT, texel);
 	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-	csscolor = segmentColorIndex < 255 ?  "rgb("+(gl.data.colorMap[segmentColorIndex][0]*255).toString()+", "
-		+(gl.data.colorMap[segmentColorIndex][1]*255).toString()+", "
-		+(gl.data.colorMap[segmentColorIndex][2]*255).toString()+")" : "rgb(0,0,0)";
-
+	//console.log(texel)
+	var colorMapIndex = texel[3]
+	var csscolor = "rgb("+(gl.data.colorMap[colorMapIndex][0]*255).toString()+", "
+		+(gl.data.colorMap[colorMapIndex][1]*255).toString()+", "
+		+(gl.data.colorMap[colorMapIndex][2]*255).toString()+")" ;
+	//console.log(csscolor)
 	document.getElementById("sample").style.backgroundColor = csscolor
-	console.log(segmentColorIndex)
-	gl.data.singlePointVertices = Float32Array.from([segmentColorIndex[0],segmentColorIndex[1],segmentColorIndex[2]]);
-	document.getElementById("sample").innerHTML = segmentColorIndex;
+	
+	gl.data.singlePointVertices = Float32Array.from([texel[0],texel[1],texel[2]]);
+	document.getElementById("sample").innerHTML = texel;
 
 	gl.useProgram(gl.singles_program);
 	gl.bindVertexArray(gl.buffers.singlesVAO);
@@ -333,7 +328,7 @@ function pickPixel(event) {
 	gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices,gl.STATIC_DRAW );
 	
 	gl.drawElements(gl.POINTS, 1, gl.UNSIGNED_SHORT, 0);
-	return segmentColorIndex;
+	return colorMapIndex;
 }
 function initPickingFrameBuffer(gl,canvas){
 	
@@ -375,7 +370,6 @@ function initPickingFrameBuffer(gl,canvas){
 	
 }
 
-
 ///////////////////////////////////////////////////////  BUFFERS /////////////////////////////////
 
 function initBuffers(gl) {
@@ -406,7 +400,16 @@ function initBuffers(gl) {
 	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.index);
 	gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,gl.bufferPointLimit*Uint32Array.BYTES_PER_ELEMENT, gl.DYNAMIC_DRAW); //DYNAMIC_DRAW for buffersubdata
 
-	
+	//////////////////////////////// PICKING
+
+	gl.picking_program = initShaders(gl, "picking-vertex-shader", "picking-fragment-shader");
+	gl.pM = gl.getUniformLocation(gl.picking_program, "M");
+    gl.pV = gl.getUniformLocation(gl.picking_program, "V");
+    gl.pP = gl.getUniformLocation(gl.picking_program, "P");
+	gl.useProgram(gl.picking_program);
+	gl.uniformMatrix4fv(gl.pM, false, flatten(gl.Mvalues));
+	gl.uniformMatrix4fv(gl.pP, false, flatten(gl.Pvalues));	
+
 	//////////////////////////////////////// SINGLES
 	
 	gl.singles_program = initShaders(gl, "singles-vertex-shader", "singles-fragment-shader");
@@ -437,18 +440,6 @@ function initBuffers(gl) {
 	var singepointelement = Uint16Array.from([0,1])
 	gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,singepointelement, gl.STATIC_DRAW); 
 	
-
-
-	//////////////////////////////// PICKING
-
-	gl.picking_program = initShaders(gl, "picking-vertex-shader", "picking-fragment-shader");
-	gl.pM = gl.getUniformLocation(gl.picking_program, "M");
-    gl.pV = gl.getUniformLocation(gl.picking_program, "V");
-    gl.pP = gl.getUniformLocation(gl.picking_program, "P");
-	gl.useProgram(gl.picking_program);
-	gl.uniformMatrix4fv(gl.pM, false, flatten(gl.Mvalues));
-	gl.uniformMatrix4fv(gl.pP, false, flatten(gl.Pvalues));
-
 	return 0;
 
 	function initArrayBuffer(gl, buffer, data, num, type, attribute, program) {

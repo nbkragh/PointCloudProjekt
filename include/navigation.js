@@ -128,5 +128,23 @@ function initEventHandlers(gl, canvas) {
 		);
 	}
 
-	canvas.onclick = changeSegmentColor;	
+	canvas.onclick = function(event){
+		if(!gl.cameramoving){
+			segmentColorIndex = pickPixel(event);
+			if(segmentColorIndex < 255){ 
+				gl.data.colorMap[segmentColorIndex] = gl.changeColorTo;
+				setSegmentColorsTexture(gl);
+				gl.history.doSegmentsChange(gl.data.colorMap);
+			}
+		}
+	};
+
+	window.onkeydown = function(event){
+		if(event.ctrlKey && event.keyCode === 90){
+			gl.data.colorMap = gl.history.undoSegmentsChange();
+			setSegmentColorsTexture(gl);
+			event.preventDefault();
+	
+		}	
+	};
 }

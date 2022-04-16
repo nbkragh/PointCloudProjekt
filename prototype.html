@@ -80,8 +80,7 @@
 		void main() {
             float dist = distance(gl_PointCoord, vec2(0.5, 0.5));
 			if(dist < 0.25) {
-				FragColor.xyz = v_Color.xyz;
-				FragColor.a = 1.0;
+				FragColor = v_Color;
 			} else {
 				discard; 
 			}
@@ -164,6 +163,7 @@
 	<br>
 	<input type="checkbox" id="toggle_single">
 	<label for="toggle_single">Toggle Single Point Change</label>
+	<p id="segmentchanges"></p>
 	<br><div id="sample" style="width:100px;height:100px;margin:auto; border:5px grey solid"><div id="sampleid"></div></div>
 	
 	<br>
