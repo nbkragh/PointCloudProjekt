@@ -47,41 +47,41 @@ class Node{
 
 
 class History{
-	constructor(segmentColors, segmentNames, singles){
-		this.segmentsStack = Array([...segmentColors]);
-		this.segmentNames = segmentNames;
+	constructor(OriginalSegmentToAnnotation,annotationNames, OriginalSingles){
+		this.SegmentToAnnotationStack = Array([...OriginalSegmentToAnnotation]);
+		this.annotationNames = annotationNames;
 		this.sumOfSegmentsChanges ;
-		this.segmentsHead = this.segmentsStack.length - 1;
+		this.segmentToAnnotationHead = this.SegmentToAnnotationStack.length - 1;
 
-		this.singlesStack = Array(singles);
+		this.singlesStack = Array(OriginalSingles);
 	}
-	doSegmentsChange(segments){
-		if(this.segmentsHead < this.segmentsStack.length - 1){
+	doSegmentsChange(newSTA){
+		if(this.segmentToAnnotationHead < this.SegmentToAnnotationStack.length - 1){
 			//console.log("this.segmentsHead < this.segmentsStack.length - 1",...this.segmentsStack)
-			this.segmentsStack = this.segmentsStack.slice(0,this.segmentsHead+1)
+			this.SegmentToAnnotationStack = this.SegmentToAnnotationStack.slice(0,this.segmentToAnnotationHead+1)
 		}
 		//console.log("doSegmentsChange before",this.segmentsHead,...this.segmentsStack )
-		this.segmentsStack.push([...segments]);
+		this.SegmentToAnnotationStack.push([...newSTA]);
 		
-		this.segmentsHead++;
-		this.updateSumOfSegmentChanges(this.segmentsStack[this.segmentsHead]);
+		this.segmentToAnnotationHead++;
+		this.updateSumOfSegmentChanges(this.SegmentToAnnotationStack[this.segmentToAnnotationHead]);
 		this.sumOfSegmentChanges()
 		//console.log("doSegmentsChange after",this.segmentsHead,...this.segmentsStack )
 	}
 	undoSegmentsChange(){
 		//console.log("undoSegmentsChange before",this.segmentsHead,...this.segmentsStack )
-		this.segmentsHead > 0 ? --this.segmentsHead : this.segmentsHead = 0;
-		this.updateSumOfSegmentChanges(this.segmentsStack[this.segmentsHead]);
+		this.segmentToAnnotationHead > 0 ? --this.segmentToAnnotationHead : this.segmentToAnnotationHead = 0;
+		this.updateSumOfSegmentChanges(this.SegmentToAnnotationStack[this.segmentToAnnotationHead]);
 		//console.log("undoSegmentsChange after",this.segmentsHead,...this.segmentsStack )
 		this.sumOfSegmentChanges()
-		return [...this.segmentsStack[this.segmentsHead]]
+		return [...this.SegmentToAnnotationStack[this.segmentToAnnotationHead]]
 	}
 
 	updateSumOfSegmentChanges(segments){
 		this.sumOfSegmentsChanges = Array();
-		for (let i = 0; i < this.segmentsStack[0].length; i++) {
-			if(segments[i] !== this.segmentsStack[0][i] ){
-				this.sumOfSegmentsChanges[i] = "segmentid:"+i+" annotated to "+this.segmentNames[i];
+		for (let i = 0; i < this.SegmentToAnnotationStack[0].length; i++) {
+			if(segments[i] !== this.SegmentToAnnotationStack[0][i] ){
+				this.sumOfSegmentsChanges[i] = "Segment "+this.SegmentToAnnotationStack[0][i]+" changed to "+this.annotationNames[segments[i]];
 			}
 		}
 

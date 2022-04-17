@@ -11,13 +11,15 @@
 	<script src="include/navigation.js"></script>
 
 	<script id="vertex-shader" type="x-shader/x-vertex">#version 300 es
-		precision highp float; 
+		precision highp float;
+		precision mediump usampler2D;
         layout(location = 0) in vec4 a_Position;
         layout(location = 1) in vec4 a_RealColor;
 		out vec4 v_Color;
 
-		uniform sampler2D segmentColorTexture;
-		layout(location = 2) in float a_TextureCoord;
+		uniform sampler2D annotationColorTexture;
+		uniform usampler2D segmentToAnnotationTexture;
+		layout(location = 2) in float a_SegmentTexCoord;
 		
 		uniform mat4 P;
         uniform mat4 V;
@@ -26,8 +28,9 @@
         void main(){
             gl_Position = P*V*M*a_Position;
 			gl_PointSize = 40.0*(1.0-0.53*atan(gl_Position.z));
-			if(a_TextureCoord >= 0.0){
-				v_Color.xyz = texelFetch(segmentColorTexture, ivec2(0,round(a_TextureCoord)), 0).xyz;
+			if(a_SegmentTexCoord >= 0.0){
+				uint annotationColorIndex = texelFetch(segmentToAnnotationTexture, ivec2(0, round(a_SegmentTexCoord)),0).r;
+				v_Color.xyz = texelFetch(annotationColorTexture, ivec2(0, annotationColorIndex ), 0).xyz;
 			}else{
 				v_Color.xyz = a_RealColor.xyz, 1.0;
 				
@@ -53,11 +56,9 @@
 	  <script id="picking-vertex-shader" type="x-shader/x-vertex">#version 300 es
 		precision highp float; 
         layout(location = 0) in vec4 a_Position;
-        //layout(location = 1) in vec4 a_RealColor;
 		out vec4 v_Color;
 
-		//uniform sampler2D segmentColorTexture;
-		layout(location = 2) in float a_TextureCoord;
+		layout(location = 2) in float a_SegmentTexCoord;
 		
 		uniform mat4 P;
         uniform mat4 V;
@@ -68,7 +69,7 @@
 			gl_PointSize = 40.0*(1.0-0.53*atan(gl_Position.z));
 			gl_Position.z = 0.0;
 			v_Color.xyz = a_Position.xyz;
-			v_Color.a = a_TextureCoord;
+			v_Color.a = a_SegmentTexCoord;
 			
         }
     </script>
@@ -132,7 +133,7 @@
 			width:1024;
 			height:768;
 		}
-		#segmenttiles {
+		#annotationtiles {
 			position: absolute;
 			top: 0;
 			list-style-type: none;
@@ -140,10 +141,10 @@
 			padding: 0;
 			margin: 0;
 		}
-		#segmenttiles> li:first-child{
+		#annotationtiles> li:first-child{
 			color:aliceblue;
 		}
-		.segmenttile{
+		.annotationtile{
 			width: auto;
 			height: 25px;
 			padding: 0;
@@ -158,7 +159,7 @@
 
     <h3> &ThickSpace; Prototype &ThickSpace; </h3>
 	<br>
-	<ul id="segmenttiles" ></ul>
+	<ul id="annotationtiles" ></ul>
 	<canvas id="c"  width="1024" height="768"></canvas>
 	<br>
 	<input type="checkbox" id="toggle_single">

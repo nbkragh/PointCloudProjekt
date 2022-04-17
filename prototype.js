@@ -29,12 +29,13 @@ window.onload = function () {
 	gl.data.indices = new Uint32Array(gl.bufferPointLimit);
 	gl.data.vertices = new Float32Array(gl.bufferPointLimit*3);
 	gl.data.realColors = new Float32Array(gl.bufferPointLimit*3);
-	gl.data.segmentColorIndices = new Float32Array(gl.bufferPointLimit);
+	gl.data.segmentIndices = new Float32Array(gl.bufferPointLimit);
 	gl.data.hashIds = new BigInt64Array(gl.bufferPointLimit);
 	gl.data.singlePointVertices = Float32Array.from([0,0,0,0,0,0]); 
 	gl.data.singlePointColors = Float32Array.from([1,0,0,0,0,1]);
-	gl.data.colorMap = Array();
-	gl.changeColorTo = [0.0,0.0,0.0];
+	gl.data.annotationColors = Array();				// Array index = Annotation index
+	gl.data.segmentToAnnotationMapping = Array();	//Array index = segmentindex, Array value = Annotation index
+	gl.chosenAnnotationIndex = null;
 	gl.packageList = {};
 	gl.datalist = new List();
 	gl.bufferempty = true;
@@ -85,22 +86,22 @@ window.onload = function () {
 			drawCloudData(gl,data.length);
 		
 		} 
-		function setBuffers(gl, data){
+		function setBuffers(gl){
 			gl.bindVertexArray(gl.buffers.cloudVAO);
 
 			//void gl.bufferData(target, ArrayBufferView srcData, usage);
 			
 			gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.vertices);
-			gl.bufferData(gl.ARRAY_BUFFER, data.vertices,gl.STATIC_DRAW );
+			gl.bufferData(gl.ARRAY_BUFFER, gl.data.vertices,gl.STATIC_DRAW );
 			
 			gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.realColors);
-			gl.bufferData(gl.ARRAY_BUFFER, data.realColors,gl.STATIC_DRAW );
+			gl.bufferData(gl.ARRAY_BUFFER, gl.data.realColors,gl.STATIC_DRAW );
 					
 			gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.segmentColorIndices);
-			gl.bufferData(gl.ARRAY_BUFFER, data.segmentColorIndices,gl.STATIC_DRAW);
+			gl.bufferData(gl.ARRAY_BUFFER, gl.data.segmentIndices,gl.STATIC_DRAW);
 
 			gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.index);
-			gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.indices,gl.STATIC_DRAW);
+			gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, gl.data.indices,gl.STATIC_DRAW);
 
 			
 
@@ -189,7 +190,7 @@ window.onload = function () {
 				gl.data.realColors[colorindex++] = result[lineindex][4];
 				gl.data.realColors[colorindex++] = result[lineindex][5];
 
-				//gl.data.hashIds[lineindex] = pointTo64bit([result[lineindex][0],result[lineindex][1],result[lineindex][2]])
+				/*
 				let hash = pointTo64bit([result[lineindex][0],result[lineindex][1],result[lineindex][2]])
 				if(hashtestobject[hash] === undefined){
 					hashtestobject[hash] = Array();
@@ -197,16 +198,16 @@ window.onload = function () {
 					hashtestobject[hash].push(hash.toString(2))
 				}
 				hashtestobject[hash].push([result[lineindex][0],result[lineindex][1],result[lineindex][2]])
-				
+				*/
 				gl.data.indices[lineindex] = lineindex;
-				gl.data.segmentColorIndices[lineindex] = result[lineindex][6];
+				gl.data.segmentIndices[lineindex] = result[lineindex][6];
 				gl.data.length = lineindex;
 			}
 			gl.datalist.add(gl.data);
 			
 			if(printtest){
 				printtest = false;
-				console.log(hashtestobject)
+				//console.log(hashtestobject)
 			}
 		}
 		function pointTo64bit(point){
@@ -231,29 +232,39 @@ window.onload = function () {
 	}
 }
 async function loadSegments(gl, path){
-	if(Object.keys(gl.data.colorMap).length == 0){
+	if(Object.keys(gl.data.annotationColors).length == 0){
 		gl.downloading = true;
 		await fetch(path+'annotations.json').then(response => {
 			return response.json();
 		}).then( data =>{
 			var names = Array();
 			Object.keys(data).forEach(key => {
-				gl.data.colorMap[key] = data[key].color;
+				gl.data.annotationColors[key] = data[key].color;
+				gl.data.segmentToAnnotationMapping[key] = key;
 				names[key] =  data[key].name;
-				addAnnotationColorLI(key,data[key].name, [...data[key].color]);
+				addAnnotationColorLI(key, data[key].name, [...data[key].color]);
 			});
-			console.log(gl.data.colorMap)
-			initSegmentColorsTexture(gl)
+			console.log(gl.data.segmentToAnnotationMapping,gl.data.annotationColors)
+			initAnnotationColorsTexture(gl);
+			initSegmentsToAnnotationsTexture(gl);
 			gl.downloading = false;
-			gl.history = new History(gl.data.colorMap, names,null);
+			gl.history = new History(gl.data.segmentToAnnotationMapping,names, null);
 			
 		console.log(gl.history)
 		}); 
 	}
-	function initSegmentColorsTexture(gl){
-		gl.segmentIndexTexture = gl.createTexture();
-		setSegmentColorsTexture(gl);
-		gl.uniform1i(gl.getUniformLocation(gl.program, "segmentColorTexture"), 0);
+	function initAnnotationColorsTexture(gl){
+		gl.annotationColorsTexture = gl.createTexture();
+		
+		gl.useProgram(gl.program);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D,gl.annotationColorsTexture);
+		
+		segmentColors = Float32Array.from(gl.data.annotationColors.flat());
+		// void gl.texImage2D(target, level, internalformat, width, height, border, format, type, ImageData source);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, 1,  segmentColors.length/3, 0, gl.RGB, gl.FLOAT, segmentColors);
+		gl.cameramoving = true;
+		gl.uniform1i(gl.getUniformLocation(gl.program, "annotationColorTexture"), 0);
 		//gl.generateMipmap(gl.TEXTURE_2D);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -263,14 +274,21 @@ async function loadSegments(gl, path){
 		//gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, segmentColors.length*Uint8Array.BYTES_PER_ELEMENT, gl.RGBA, gl.FLOAT, segmentColors);
 		
 	}
-
+	function initSegmentsToAnnotationsTexture(gl){
+		gl.segmentsToAnnotationsTexture = gl.createTexture();
+		setSegmentToAnnotionTextureData(gl)
+		gl.uniform1i(gl.getUniformLocation(gl.program, "segmentToAnnotationTexture"), 1);
+		//gl.generateMipmap(gl.TEXTURE_2D);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+	}
 
 	function addAnnotationColorLI(id, name, color){
-		var container = document.getElementById("segmenttiles");
+		var container = document.getElementById("annotationtiles");
 		var newSegmentTile = document.createElement("li");
 		newSegmentTile.innerText = id+" "+name;
 		newSegmentTile.id = "annotationid_"+id;
-		newSegmentTile.className = "segmenttile"
+		newSegmentTile.className = "annotationtile"
 		newSegmentTile.style.backgroundColor = "rgb("+color[0]*255+","+color[1]*255+","+color[2]*255+")";
 		var button = document.createElement("button");
 		button.innerText = "annotate with";
@@ -279,21 +297,19 @@ async function loadSegments(gl, path){
 		container.appendChild(newSegmentTile);
 
 		function segmentButtonOnclick(event){
-			var color = gl.data.colorMap[event.target.parentElement.id.split("_")[1]];
-			console.log(color);
-			gl.changeColorTo = color;
+			var annotationID = event.target.parentElement.id.split("_")[1];
+			gl.chosenAnnotationIndex = annotationID;
+			console.log("gl.chosenAnnotationIndex ",gl.chosenAnnotationIndex);
 		}
 	}
-
 	
 }
-function setSegmentColorsTexture(gl){
-	segmentColors = Float32Array.from(gl.data.colorMap.flat());
-	gl.useProgram(gl.program);
-	gl.activeTexture(gl.TEXTURE0);
-	gl.bindTexture(gl.TEXTURE_2D,gl.segmentIndexTexture);
-	// void gl.texImage2D(target, level, internalformat, width, height, border, format, type, ImageData source);
-	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, 1,  segmentColors.length/3, 0, gl.RGB, gl.FLOAT, segmentColors);
+function setSegmentToAnnotionTextureData(gl){
+	gl.activeTexture(gl.TEXTURE1);
+	gl.bindTexture(gl.TEXTURE_2D,gl.segmentsToAnnotationsTexture);
+
+	annotations = Uint32Array.from(gl.data.segmentToAnnotationMapping);
+	gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI , 1, annotations.length, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, annotations);
 	gl.cameramoving = true;
 }
 
@@ -310,25 +326,30 @@ function pickPixel(event) {
 	gl.readPixels(x, y, 1, 1, gl.RGBA, gl.FLOAT, texel);
 	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-	//console.log(texel)
-	var colorMapIndex = texel[3]
-	var csscolor = "rgb("+(gl.data.colorMap[colorMapIndex][0]*255).toString()+", "
-		+(gl.data.colorMap[colorMapIndex][1]*255).toString()+", "
-		+(gl.data.colorMap[colorMapIndex][2]*255).toString()+")" ;
-	//console.log(csscolor)
-	document.getElementById("sample").style.backgroundColor = csscolor
+	if(gl?.data?.annotationColors.length > 0){ // are they even loaded ?
+		var colorMapIndex = texel[3]
+		var csscolor = "rgb("+(gl.data.annotationColors[colorMapIndex][0]*255).toString()+", "
+			+(gl.data.annotationColors[colorMapIndex][1]*255).toString()+", "
+			+(gl.data.annotationColors[colorMapIndex][2]*255).toString()+")" ;
+		//console.log(csscolor)
+		document.getElementById("sample").style.backgroundColor = csscolor
+		
+		gl.data.singlePointVertices = Float32Array.from([texel[0],texel[1],texel[2]]);
+		document.getElementById("sample").innerHTML = texel;
+	}
+	drawUpdatedSingles();
 	
-	gl.data.singlePointVertices = Float32Array.from([texel[0],texel[1],texel[2]]);
-	document.getElementById("sample").innerHTML = texel;
 
-	gl.useProgram(gl.singles_program);
-	gl.bindVertexArray(gl.buffers.singlesVAO);
-	gl.uniformMatrix4fv(gl.sV, false, flatten(gl.Vvalues));
-	gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
-	gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices,gl.STATIC_DRAW );
-	
-	gl.drawElements(gl.POINTS, 1, gl.UNSIGNED_SHORT, 0);
 	return colorMapIndex;
+
+	function drawUpdatedSingles(){
+		gl.useProgram(gl.singles_program);
+		gl.bindVertexArray(gl.buffers.singlesVAO);
+		gl.uniformMatrix4fv(gl.sV, false, flatten(gl.Vvalues));
+		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
+		gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices,gl.STATIC_DRAW );
+		gl.drawElements(gl.POINTS, 1, gl.UNSIGNED_SHORT, 0);
+	}
 }
 function initPickingFrameBuffer(gl,canvas){
 	
@@ -392,7 +413,7 @@ function initBuffers(gl) {
 	gl.buffers.realColors = gl.createBuffer();
 	if (!initArrayBuffer(gl,gl.buffers.realColors, gl.bufferPointLimit*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_RealColor', gl.program)) {return -1}
 	gl.buffers.segmentColorIndices = gl.createBuffer();
-	if (!initArrayBuffer(gl, gl.buffers.segmentColorIndices, gl.bufferPointLimit*Float32Array.BYTES_PER_ELEMENT, 1, gl.FLOAT, 'a_TextureCoord', gl.program)) {return -1}
+	if (!initArrayBuffer(gl, gl.buffers.segmentColorIndices, gl.bufferPointLimit*Float32Array.BYTES_PER_ELEMENT, 1, gl.FLOAT, 'a_SegmentTexCoord', gl.program)) {return -1}
 	
 	
 	gl.buffers.index = gl.createBuffer();
