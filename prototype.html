@@ -67,7 +67,6 @@
         void main(){
             gl_Position = P*V*M*a_Position;
 			gl_PointSize = 40.0*(1.0-0.53*atan(gl_Position.z));
-			gl_Position.z = 0.0;
 			v_Color.xyz = a_Position.xyz;
 			v_Color.a = a_SegmentTexCoord;
 			
