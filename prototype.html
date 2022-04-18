@@ -33,7 +33,6 @@
 				v_Color.xyz = texelFetch(annotationColorTexture, ivec2(0, annotationColorIndex ), 0).xyz;
 			}else{
 				v_Color.xyz = a_RealColor.xyz, 1.0;
-				
 			}
 			v_Color.a = 1.0;
         }
@@ -143,7 +142,7 @@
 		#annotationtiles> li:first-child{
 			color:aliceblue;
 		}
-		.annotationtile{
+		.annotationelement{
 			width: auto;
 			height: 25px;
 			padding: 0;

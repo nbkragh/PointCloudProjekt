@@ -96,3 +96,43 @@ class History{
 		console.log(changestring)
 	}
 }
+
+class AnnotationsSidebar{
+	constructor(gl){
+		this.gl = gl;
+		this.annotationlist = [];
+		this.container = document.getElementById("annotationtiles");
+	}
+
+	addElement(id, name, color){
+		const newAnnotationElement = new AnnotationElement(id,name,color)
+		this.annotationlist.push(newAnnotationElement)
+		var newHTMLElement = document.createElement("li");
+		newHTMLElement.innerText = id+" "+name;
+		newHTMLElement.id = "annotationid_"+id;
+		newHTMLElement.className = "annotationelement"
+		newHTMLElement.style.backgroundColor = "rgb("+color[0]*255+","+color[1]*255+","+color[2]*255+")";
+		
+		var button = document.createElement("button");
+		button.innerText = "annotate with";
+		button.onclick = elementButtonOnclick;
+		newHTMLElement.appendChild(button);
+		
+		this.container.appendChild(newHTMLElement);
+
+		function elementButtonOnclick(event){
+			console.log(newAnnotationElement.id,event.target.parentElement)
+			//var annotationID = event.target.parentElement.id.split("_")[1];
+			//var annotationID = 
+			gl.chosenAnnotationIndex = newAnnotationElement.id;
+		}
+	}
+}
+
+class AnnotationElement{
+	constructor(id, name, color){
+		this.id = id;
+		this.name = name;
+		this.color = color;
+	}
+}

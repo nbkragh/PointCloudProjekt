@@ -32,12 +32,11 @@ window.onload = function () {
 	gl.lastdrawingsize = 0;
 	gl.nextPackage = 0;
 	gl.history;
+	gl.AnnotationsSidebar = new AnnotationsSidebar(gl);
+
 
 	setup(gl)
 	initEventHandlers(gl, canvas);
-
-	
-
 
 	var path = "model/distribute/lobby_1/Annotations/output/";
 	loadSegments(gl, path);
@@ -231,16 +230,14 @@ async function loadSegments(gl, path){
 			gl.data.annotationColors[key] = data[key].color;
 			gl.data.segmentToAnnotationMapping[key] = key;
 			names[key] =  data[key].name;
-			addAnnotationColorLI(key, data[key].name, [...data[key].color]);
+			gl.AnnotationsSidebar.addElement(key, data[key].name, [...data[key].color]);
 		});
-		console.log(gl.data.segmentToAnnotationMapping,gl.data.annotationColors)
 		gl.history = new History(gl.data.segmentToAnnotationMapping,names, null);
 		
 		setSegmentToAnnotionTextureData(gl);
 		setAnnotationColorsTextureData(gl);
 		gl.cameramoving = false;
 		gl.downloading = false;
-	console.log(gl.history)
 	}); 
 
 
@@ -261,11 +258,19 @@ async function loadSegments(gl, path){
 		function segmentButtonOnclick(event){
 			var annotationID = event.target.parentElement.id.split("_")[1];
 			gl.chosenAnnotationIndex = annotationID;
-			console.log("gl.chosenAnnotationIndex ",gl.chosenAnnotationIndex);
 		}
 	}
-	
+	function setAnnotationColorsTextureData(gl){
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D,gl.annotationColorsTexture);
+		
+		segmentColors = Float32Array.from(gl.data.annotationColors.flat());
+		// void gl.texImage2D(target, level, internalformat, width, height, border, format, type, ImageData source);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, 1,  segmentColors.length/3, 0, gl.RGB, gl.FLOAT, segmentColors);
+		
+	}
 }
+	////////////// brugt af canvas.onclick i navigation.js
 function setSegmentToAnnotionTextureData(gl){
 	gl.activeTexture(gl.TEXTURE1);
 	gl.bindTexture(gl.TEXTURE_2D,gl.segmentsToAnnotationsTexture);
@@ -274,16 +279,7 @@ function setSegmentToAnnotionTextureData(gl){
 	gl.cameramoving = true;
 }
 
-function setAnnotationColorsTextureData(gl){
-	gl.activeTexture(gl.TEXTURE0);
-	gl.bindTexture(gl.TEXTURE_2D,gl.annotationColorsTexture);
-	
-	segmentColors = Float32Array.from(gl.data.annotationColors.flat());
-	console.log(segmentColors,gl.data.annotationColors)
-	// void gl.texImage2D(target, level, internalformat, width, height, border, format, type, ImageData source);
-	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, 1,  segmentColors.length/3, 0, gl.RGB, gl.FLOAT, segmentColors);
-	gl.cameramoving = true;
-}
+
 
 //////////////////////////////////////////////////////////////////////////// PICKING
 
@@ -302,7 +298,6 @@ function pickPixel(event) {
 		var csscolor = "rgb("+(gl.data.annotationColors[colorMapIndex][0]*255).toString()+", "
 			+(gl.data.annotationColors[colorMapIndex][1]*255).toString()+", "
 			+(gl.data.annotationColors[colorMapIndex][2]*255).toString()+")" ;
-		//console.log(csscolor)
 		document.getElementById("sample").style.backgroundColor = csscolor
 		
 		gl.data.singlePointVertices = Float32Array.from([texel[0],texel[1],texel[2]]);
