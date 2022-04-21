@@ -8,7 +8,9 @@ window.onload = function () {
     if (!gl.getExtension('EXT_color_buffer_float')) {console.log('Warning: Unable to use extension EXT_color_buffer_float');}
 	gl.canvas = canvas;
 	
+	fps = new FPS(window,document);
 	
+
 	gl.buffers = {};
 	gl.bufferPointLimit = 100000;
 	gl.downloadResult = null;	
@@ -46,6 +48,7 @@ window.onload = function () {
 		if(!gl.downloading) download(gl, path);
 		update(gl);
 		requestAnimationFrame(tick, canvas);
+		fps.frames++;
 	}
 
 

@@ -136,3 +136,21 @@ class AnnotationElement{
 		this.color = color;
 	}
 }
+
+
+class FPS{
+	constructor(window, document){
+		this.NOW = performance.now();
+		this.LASTNOW = this.NOW+0;
+
+		this.frames = 0;
+		this.fps = document.getElementById("fps");
+		window.setInterval(() =>{
+			this.NOW = performance.now();
+			this.fps.innerText ="fps  "+( 1000*this.frames/(this.NOW - this.LASTNOW) ).toFixed(2);
+			this.LASTNOW = this.NOW;
+			this.frames = 0;
+		}, 200);
+	}
+
+}
