@@ -10,7 +10,30 @@
 	<script src="include/classes.js"></script>
 	<script src="include/navigation.js"></script>
 
-	<script id="vertex-shader" type="x-shader/x-vertex">#version 300 es
+	<script id="canvas-vertex-shader" type="x-shader/x-vertex">#version 300 es
+		 in vec4 a_Position;
+		in vec2 a_Texcoord;
+		out vec2 v_Texcoord;
+        void main() {
+			gl_Position = a_Position;
+		  	v_Texcoord = a_Texcoord;
+		  }
+    </script>
+    <script id="canvas-fragment-shader" type="x-shader/x-fragment">#version 300 es
+		precision highp float;
+
+		in vec2 v_Texcoord;
+
+		uniform sampler2D u_progressive_texture;
+		uniform sampler2D u_singlepoints_texture;
+		out vec4 outColor;
+
+		void main() {
+			outColor = texture(u_progressive_texture, v_Texcoord);
+		}
+	  </script>
+
+	<script id="progressive-vertex-shader" type="x-shader/x-vertex">#version 300 es
 		precision highp float;
 		precision mediump usampler2D;
         layout(location = 0) in vec4 a_Position;
@@ -31,13 +54,13 @@
 			if(a_SegmentTexCoord >= 0.0){
 				uint annotationColorIndex = texelFetch(segmentToAnnotationTexture, ivec2(0, round(a_SegmentTexCoord)),0).r;
 				v_Color.xyz = texelFetch(annotationColorTexture, ivec2(0, annotationColorIndex ), 0).xyz;
-			//}else{
+			}else{
 				v_Color.xyz = a_RealColor.xyz, 1.0;
 			}
 			v_Color.a = 1.0;
         }
     </script>
-    <script id="fragment-shader" type="x-shader/x-fragment">#version 300 es
+    <script id="progressive-fragment-shader" type="x-shader/x-fragment">#version 300 es
 		precision highp float; 
         in vec4 v_Color;
 		out vec4 FragColor;
@@ -123,9 +146,9 @@
 	<script src="prototype.js"></script>
 	<style>
 		html,body{
-			height: 100%;
-			
+			height: 99.5%;
 			overflow: hidden;
+			padding:0;
 		}
 		h4{
 			width: 100%;
@@ -141,11 +164,11 @@
 			float: left;
 			list-style-type: none;
 			list-style-position: inside;
+			margin:  0 ;
 			padding: 0;
-			margin: 0;
 			min-width:15%;
 			overflow-y: scroll;
-			height: inherit;
+			height: 100%;
 		}
 		.annotationelement{
 			width: auto;
