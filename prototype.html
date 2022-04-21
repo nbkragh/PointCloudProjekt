@@ -31,7 +31,7 @@
 			if(a_SegmentTexCoord >= 0.0){
 				uint annotationColorIndex = texelFetch(segmentToAnnotationTexture, ivec2(0, round(a_SegmentTexCoord)),0).r;
 				v_Color.xyz = texelFetch(annotationColorTexture, ivec2(0, annotationColorIndex ), 0).xyz;
-			}else{
+			//}else{
 				v_Color.xyz = a_RealColor.xyz, 1.0;
 			}
 			v_Color.a = 1.0;
@@ -122,25 +122,32 @@
 
 	<script src="prototype.js"></script>
 	<style>
-		body{
-			text-align: center;
+		html,body{
+			height: 100%;
+			
+			overflow: hidden;
+		}
+		h4{
+			width: 100%;
+			padding-left: 300pt;
 		}
 		canvas{
-			border: 0.1em solid black; 
-			display: inline-block;
+			border: 0.1em solid black;
 			width:1024;
 			height:768;
+			margin:auto;
 		}
 		#annotationtiles {
-			position: absolute;
-			top: 0;
+			/*position: absolute;
+			top: 0;*/
+			float: left;
 			list-style-type: none;
 			list-style-position: inside;
 			padding: 0;
 			margin: 0;
-		}
-		#annotationtiles> li:first-child{
-			color:aliceblue;
+			min-width:15%;
+			overflow-y: scroll;
+			height: inherit;
 		}
 		.annotationelement{
 			width: auto;
@@ -150,22 +157,45 @@
 			flex-direction: row;
 			justify-content: space-between;
 		}
-
+		#annotationtiles> li:first-child{
+			color:aliceblue;
+		}
+		#rightside{
+			width: fit-content;
+			height: 100%;
+			overflow: hidden;
+			padding: 0 0 0 40pt;
+			position: relative;
+		}
+		#sample{
+			width:75px;
+			height:75px;
+			margin:auto; 
+			border:5px grey solid;
+			position: absolute;
+			bottom:0;
+			right: 0;
+		}
+		
 	</style>
 </head>
 <body>
 
-    <h3> &ThickSpace; Prototype &ThickSpace; </h3>
-	<br>
+    
 	<ul id="annotationtiles" ></ul>
-	<canvas id="c"  width="1024" height="768"></canvas>
-	<br>
-	<input type="checkbox" id="toggle_single">
-	<label for="toggle_single">Toggle Single Point Change</label>
-	<p id="segmentchanges"></p>
-	<br><div id="sample" style="width:100px;height:100px;margin:auto; border:5px grey solid"><div id="sampleid"></div></div>
-	
-	<br>
+	<div id="rightside">
+		<h4> &ThickSpace; Prototype &ThickSpace; </h4>
+
+		<canvas id="c"  width="1024" height="768"></canvas>
+		<br>
+		<input type="checkbox" id="toggle_single">
+		<label for="toggle_single">Toggle Single Point Change</label>
+		<p id="segmentchanges"></p>
+		<p id="fps"></p>
+		<p id="sampledata">null</p>
+		<div id="sample"></div>
+
+	</div>
 </body>
 
 </html>

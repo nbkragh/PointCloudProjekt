@@ -179,7 +179,7 @@ window.onload = function () {
 				gl.data.realColors[colorindex++] = result[lineindex][4];
 				gl.data.realColors[colorindex++] = result[lineindex][5];
 
-				/*
+				
 				let hash = pointTo64bit([result[lineindex][0],result[lineindex][1],result[lineindex][2]])
 				if(hashtestobject[hash] === undefined){
 					hashtestobject[hash] = Array();
@@ -187,7 +187,7 @@ window.onload = function () {
 					hashtestobject[hash].push(hash.toString(2))
 				}
 				hashtestobject[hash].push([result[lineindex][0],result[lineindex][1],result[lineindex][2]])
-				*/
+				
 				gl.data.indices[lineindex] = lineindex;
 				gl.data.segmentIndices[lineindex] = result[lineindex][6];
 				gl.data.length = lineindex;
@@ -196,7 +196,7 @@ window.onload = function () {
 			
 			if(printtest){
 				printtest = false;
-				//console.log(hashtestobject)
+				console.log(hashtestobject)
 			}
 		}
 		function pointTo64bit(point){
@@ -295,13 +295,13 @@ function pickPixel(event) {
 
 	if(gl?.data?.annotationColors.length > 0){ // are they even loaded ?
 		var colorMapIndex = texel[3]
-		var csscolor = "rgb("+(gl.data.annotationColors[colorMapIndex][0]*255).toString()+", "
-			+(gl.data.annotationColors[colorMapIndex][1]*255).toString()+", "
-			+(gl.data.annotationColors[colorMapIndex][2]*255).toString()+")" ;
+		var csscolor = "rgb("+(gl.data.annotationColors[gl.data.segmentToAnnotationMapping[colorMapIndex]][0]*255).toString()+", "
+			+(gl.data.annotationColors[gl.data.segmentToAnnotationMapping[colorMapIndex]][1]*255).toString()+", "
+			+(gl.data.annotationColors[gl.data.segmentToAnnotationMapping[colorMapIndex]][2]*255).toString()+")" ;
 		document.getElementById("sample").style.backgroundColor = csscolor
 		
 		gl.data.singlePointVertices = Float32Array.from([texel[0],texel[1],texel[2]]);
-		document.getElementById("sample").innerHTML = texel;
+		document.getElementById("sampledata").innerHTML = ""+texel[0]+" , "+texel[1]+" , "+texel[2];
 	}
 	drawUpdatedSingles();
 	
@@ -476,8 +476,8 @@ function setup(gl){
 	(function initAnnotationColorsTexture(gl){
 		gl.annotationColorsTexture = gl.createTexture();
 		gl.useProgram(gl.program);
-	gl.activeTexture(gl.TEXTURE0);
-	gl.bindTexture(gl.TEXTURE_2D,gl.annotationColorsTexture);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D,gl.annotationColorsTexture);
 		//setAnnotationColorsTextureData(gl)
 		
 		gl.uniform1i(gl.getUniformLocation(gl.program, "annotationColorTexture"), 0);

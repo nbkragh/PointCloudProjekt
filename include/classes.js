@@ -121,7 +121,7 @@ class AnnotationsSidebar{
 		this.container.appendChild(newHTMLElement);
 
 		function elementButtonOnclick(event){
-			console.log(newAnnotationElement.id,event.target.parentElement)
+			//console.log(newAnnotationElement.id,event.target.parentElement)
 			//var annotationID = event.target.parentElement.id.split("_")[1];
 			//var annotationID = 
 			gl.chosenAnnotationIndex = newAnnotationElement.id;
