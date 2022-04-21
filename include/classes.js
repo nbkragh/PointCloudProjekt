@@ -147,7 +147,7 @@ class FPS{
 		this.fps = document.getElementById("fps");
 		window.setInterval(() =>{
 			this.NOW = performance.now();
-			this.fps.innerText ="fps  "+( 1000*this.frames/(this.NOW - this.LASTNOW) ).toFixed(2);
+			this.fps.innerText ="fps  "+( 1000*this.frames/(this.NOW - this.LASTNOW) ).toFixed(1);
 			this.LASTNOW = this.NOW;
 			this.frames = 0;
 		}, 200);
