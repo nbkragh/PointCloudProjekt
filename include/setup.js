@@ -97,20 +97,23 @@ function setup(gl){
 		gl.bindVertexArray(gl.buffers.singlesVAO);
 
 		gl.buffers.singlePointVertices = gl.createBuffer()
-		if (!initArrayBuffer(gl,gl.buffers.singlePointVertices, 2*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_Position', gl.singles_program,gl.STATIC_DRAW)) {return -1}
+		if (!initArrayBuffer(gl,gl.buffers.singlePointVertices, gl.data.singlePointLimit*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_Position', gl.singles_program,gl.STATIC_DRAW)) {return -1}
 		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
 		gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices,gl.STATIC_DRAW );
 		
 		gl.buffers.singlePointColors = gl.createBuffer();
-		if (!initArrayBuffer(gl,gl.buffers.singlePointColors, 2*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_Color', gl.singles_program,gl.STATIC_DRAW)) {return -1}
+		if (!initArrayBuffer(gl,gl.buffers.singlePointColors, gl.data.singlePointLimit*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_Color', gl.singles_program,gl.STATIC_DRAW)) {return -1}
+		gl.data.singlePointColors[0] = 1; gl.data.singlePointColors[1] = 0; gl.data.singlePointColors[2] = 0;
 		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointColors);
 		gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointColors,gl.STATIC_DRAW );
 		
 
 		gl.buffers.singlesIndex = gl.createBuffer();
 		if (!gl.buffers.singlesIndex) return -1;
+		gl.data.singlePointIndices[0] = 0;
 		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlesIndex);
-		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,Uint16Array.from([0,1]), gl.STATIC_DRAW); 
+		console.log("size of gl.data.singlePointIndices", gl.data.singlePointIndices.length);
+		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,gl.data.singlePointLimit*Uint16Array.BYTES_PER_ELEMENT, gl.STATIC_DRAW); 
 
 		gl.bindVertexArray(null);
 		
@@ -146,10 +149,13 @@ function setup(gl){
 		gl.useProgram(gl.progressive_program);
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D,gl.annotationColorsTexture);
-		//setAnnotationColorsTextureData(gl)
-		
 		gl.uniform1i(gl.getUniformLocation(gl.progressive_program, "annotationColorTexture"), 0);
-		//gl.generateMipmap(gl.TEXTURE_2D);
+		
+		gl.useProgram(gl.singles_program);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D,gl.annotationColorsTexture);
+		gl.uniform1i(gl.getUniformLocation(gl.singles_program, "annotationColorTexture"), 0);
+
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 		//void gl.texSubImage2D(target, level, xoffset, yoffset, width, height, format, type, GLintptr offset);

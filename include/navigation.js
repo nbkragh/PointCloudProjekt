@@ -130,11 +130,17 @@ function initEventHandlers(gl, canvas) {
 
 	canvas.onclick = function(event){
 		if(!gl.cameramoving){
-			const clickedSegmentIndex = pickPixel(event);
-			if(clickedSegmentIndex < 255 && gl.chosenAnnotationIndex !== null){ 
-				gl.data.segmentToAnnotationMapping[clickedSegmentIndex] = gl.chosenAnnotationIndex;
-				setSegmentToAnnotionTextureData(gl);
-				gl.history.doSegmentsChange(gl.data.segmentToAnnotationMapping);
+			const pixel = pickPixel(event);
+			if(document.getElementById('toggle_single').checked){
+				setSinglesBufferData(gl, pixel);
+				
+			}else {
+				const clickedSegmentIndex = pixel[3];
+				if(clickedSegmentIndex < 255 && gl.chosenAnnotationIndex !== null){ 
+					gl.data.segmentToAnnotationMapping[clickedSegmentIndex] = gl.chosenAnnotationIndex;
+					setSegmentToAnnotionTextureData(gl);
+					gl.history.doSegmentsChange(gl.data.segmentToAnnotationMapping);
+				}
 			}
 		}
 	};

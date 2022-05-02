@@ -22,8 +22,11 @@ window.onload = function () {
 	gl.data.realColors = new Float32Array(gl.bufferPointLimit*3);
 	gl.data.segmentIndices = new Float32Array(gl.bufferPointLimit);
 	gl.data.hashIds = new BigInt64Array(gl.bufferPointLimit);
-	gl.data.singlePointVertices = Float32Array.from([0,0,0,0,0,0]); 
-	gl.data.singlePointColors = Float32Array.from([1,0,0,0,0,1]);
+	gl.data.singlePointLimit = 500;
+	gl.data.singlePointVertices = new Float32Array(gl.data.singlePointLimit*3); 
+	gl.data.singlePointColors = new Float32Array(gl.data.singlePointLimit*3);
+	gl.data.singlePointIndices = new Uint16Array(gl.data.singlePointLimit);
+	gl.data.singlePointNext = 1;
 	gl.data.annotationColors = Array();				// Array index = Annotation index
 	gl.data.segmentToAnnotationMapping = Array();	//Array index = segmentindex, Array value = Annotation index
 	gl.chosenAnnotationIndex = null;
@@ -67,8 +70,8 @@ window.onload = function () {
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, gl.progressive_FrameBuffer);
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+			//gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+			//gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 			drawCloudData(gl,gl.lastdrawingsize);
 			gl.cameramoving = false;
 		}else /*if(gl.datalist.datasize > 0) */{
@@ -121,7 +124,7 @@ window.onload = function () {
 			gl.bindVertexArray(gl.buffers.singlesVAO);
 			gl.uniformMatrix4fv(gl.sV, false, flatten(gl.Vvalues));
 			gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlesIndex);
-			gl.drawElements(gl.POINTS, 1, gl.UNSIGNED_SHORT, 0);
+			gl.drawElements(gl.POINTS, gl.data.singlePointNext, gl.UNSIGNED_SHORT, 0);
 		}
 	}
 	var printtest = true;
@@ -141,6 +144,7 @@ window.onload = function () {
 			}, error => {
 				console.error('error fetching packageslist.json: ',error)
 			}).then( data =>{
+				console.log(data);
 				gl.packageList = data;
 			}); 
 		}
@@ -254,27 +258,6 @@ async function loadSegments(gl, path){
 		gl.downloading = false;
 	}); 
 
-
-/*
-	function addAnnotationColorLI(id, name, color){
-		var container = document.getElementById("annotationtiles");
-		var newSegmentTile = document.createElement("li");
-		newSegmentTile.innerText = id+" "+name;
-		newSegmentTile.id = "annotationid_"+id;
-		newSegmentTile.className = "annotationtile"
-		newSegmentTile.style.backgroundColor = "rgb("+color[0]*255+","+color[1]*255+","+color[2]*255+")";
-		var button = document.createElement("button");
-		button.innerText = "annotate with";
-		button.onclick = segmentButtonOnclick;
-		newSegmentTile.appendChild(button);
-		container.appendChild(newSegmentTile);
-
-		function segmentButtonOnclick(event){
-			var annotationID = event.target.parentElement.id.split("_")[1];
-			gl.chosenAnnotationIndex = annotationID;
-		}
-	}
-	*/
 	function setAnnotationColorsTextureData(gl){
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D,gl.annotationColorsTexture);
@@ -294,7 +277,26 @@ function setSegmentToAnnotionTextureData(gl){
 	gl.cameramoving = true;
 }
 
-
+function setSinglesBufferData(gl, newPoint){
+	console.log(newPoint);
+	gl.bindVertexArray(gl.buffers.singlesVAO);
+	gl.data.singlePointVertices[(gl.data.singlePointNext*3)] = newPoint[0];
+	gl.data.singlePointVertices[(gl.data.singlePointNext*3)+1] = newPoint[1];
+	gl.data.singlePointVertices[(gl.data.singlePointNext*3)+2] = newPoint[2];
+	console.log("last gl.data.singlePointVertices",gl.data.singlePointVertices[(gl.data.singlePointNext*3)],
+	gl.data.singlePointVertices[(gl.data.singlePointNext*3)+1],
+	gl.data.singlePointVertices[(gl.data.singlePointNext*3)+2]);
+	gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
+	gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices, gl.STATIC_DRAW);
+	//gl.bufferSubData(gl.ARRAY_BUFFER, gl.data.singlePointNext*3, newPoint.slice(0, -1), 0);
+	
+	gl.data.singlePointIndices[gl.data.singlePointNext] = gl.data.singlePointNext;
+	console.log(gl.data.singlePointIndices);
+	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlesIndex);
+	gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, gl.data.singlePointIndices, gl.STATIC_DRAW);
+	gl.data.singlePointNext++;
+	gl.bindVertexArray(null);
+}
 
 //////////////////////////////////////////////////////////////////////////// PICKING
 
@@ -309,30 +311,27 @@ function pickPixel(event) {
 	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
 	if(gl?.data?.annotationColors.length > 0){ // are they even loaded ?
-		var colorMapIndex = texel[3]
-		var csscolor = "rgb("+(gl.data.annotationColors[gl.data.segmentToAnnotationMapping[colorMapIndex]][0]*255).toString()+", "
-			+(gl.data.annotationColors[gl.data.segmentToAnnotationMapping[colorMapIndex]][1]*255).toString()+", "
-			+(gl.data.annotationColors[gl.data.segmentToAnnotationMapping[colorMapIndex]][2]*255).toString()+")" ;
-		document.getElementById("sample").style.backgroundColor = csscolor
-		
-		gl.data.singlePointVertices = Float32Array.from([texel[0],texel[1],texel[2]]);
-		document.getElementById("sampledata").innerHTML = ""+texel[0]+" , "+texel[1]+" , "+texel[2];
+		updateGUI(texel);
 	}
-	//drawUpdatedSingles();
-	gl.useProgram(gl.singles_program);
-	gl.bindVertexArray(gl.buffers.singlesVAO);
-	gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
-	gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices,gl.STATIC_DRAW );
-	gl.bindVertexArray(null);
+	updatePointMarker(Float32Array.from([texel[0],texel[1],texel[2]]));
+	
+	return texel;
 
-	return colorMapIndex;
-
-	function drawUpdatedSingles(){
+	function updatePointMarker(newPosition){
 		gl.useProgram(gl.singles_program);
 		gl.bindVertexArray(gl.buffers.singlesVAO);
-		gl.uniformMatrix4fv(gl.sV, false, flatten(gl.Vvalues));
 		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
-		gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices,gl.STATIC_DRAW );
-		gl.drawElements(gl.POINTS, 1, gl.UNSIGNED_SHORT, 0);
+		gl.bufferSubData(gl.ARRAY_BUFFER, 0, newPosition, 0);
+		gl.bindVertexArray(null);
+	}
+
+	function updateGUI(texel){
+		var segmentIndex = texel[3]
+		var csscolor = "rgb("+(gl.data.annotationColors[gl.data.segmentToAnnotationMapping[segmentIndex]][0]*255).toString()+", "
+			+(gl.data.annotationColors[gl.data.segmentToAnnotationMapping[segmentIndex]][1]*255).toString()+", "
+			+(gl.data.annotationColors[gl.data.segmentToAnnotationMapping[segmentIndex]][2]*255).toString()+")" ;
+		document.getElementById("sample").style.backgroundColor = csscolor;
+		document.getElementById("sampledata").innerHTML = ""+texel[0]+" , "+texel[1]+" , "+texel[2];
+	
 	}
 }
