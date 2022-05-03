@@ -138,7 +138,7 @@ function initEventHandlers(gl, canvas) {
 				const clickedSegmentIndex = pixel[3];
 				if(clickedSegmentIndex < 255 && gl.chosenAnnotationIndex !== null){ 
 					gl.data.segmentToAnnotationMapping[clickedSegmentIndex] = gl.chosenAnnotationIndex;
-					setSegmentToAnnotionTextureData(gl);
+					setSegmentToAnnotionTextureData(gl,gl.data.segmentToAnnotationMapping);
 					gl.history.doSegmentsChange(gl.data.segmentToAnnotationMapping);
 				}
 			}
@@ -148,7 +148,7 @@ function initEventHandlers(gl, canvas) {
 	window.onkeydown = function(event){
 		if(event.ctrlKey && event.keyCode === 90){
 			gl.data.segmentToAnnotationMapping = gl.history.undoSegmentsChange();
-			setSegmentToAnnotionTextureData(gl);
+			setSegmentToAnnotionTextureData(gl,gl.data.segmentToAnnotationMapping);
 			event.preventDefault();
 	
 		}	

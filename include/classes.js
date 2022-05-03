@@ -68,6 +68,9 @@ class History{
 		this.sumOfSegmentChanges()
 		//console.log("doSegmentsChange after",this.segmentsHead,...this.segmentsStack )
 	}
+	typeOfLastchange(){
+		this.SegmentToAnnotationStack[this.segmentToAnnotationHead]
+	}
 	undoSegmentsChange(){
 		//console.log("undoSegmentsChange before",this.segmentsHead,...this.segmentsStack )
 		this.segmentToAnnotationHead > 0 ? --this.segmentToAnnotationHead : this.segmentToAnnotationHead = 0;
@@ -84,7 +87,6 @@ class History{
 				this.sumOfSegmentsChanges[i] = "Segment "+this.SegmentToAnnotationStack[0][i]+" changed to "+this.annotationNames[segments[i]];
 			}
 		}
-
 	}
 	sumOfSegmentChanges(){
 		var changestring = "";
@@ -152,5 +154,4 @@ class FPS{
 			this.frames = 0;
 		}, 200);
 	}
-
 }

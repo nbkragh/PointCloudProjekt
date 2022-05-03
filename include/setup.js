@@ -185,13 +185,22 @@ function setup(gl){
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 	})(gl);
-
+	(function initDepthTexture(gl){
+		gl.depth_Texture = gl.createTexture();
+		gl.useProgram(gl.canvas_program);
+		gl.activeTexture(gl.TEXTURE3);
+		gl.bindTexture(gl.TEXTURE_2D, gl.depth_Texture);
+		gl.uniform1i(gl.getUniformLocation(gl.canvas_program, "u_depth_texture"), 3);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		
+	})(gl);
 	(function initSinglepointsTexture(gl){
 		gl.singlepointsTexture = gl.createTexture();
 		gl.useProgram(gl.canvas_program);
-		gl.activeTexture(gl.TEXTURE3);
+		gl.activeTexture(gl.TEXTURE4);
 		gl.bindTexture(gl.TEXTURE_2D,gl.singlepointsTexture);
-		gl.uniform1i(gl.getUniformLocation(gl.canvas_program, "u_singlepoints_texture"), 3);
+		gl.uniform1i(gl.getUniformLocation(gl.canvas_program, "u_singlepoints_texture"), 4);
 		//gl.generateMipmap(gl.TEXTURE_2D);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -240,10 +249,13 @@ function setup(gl){
 	(function initProgressiveFrameBuffer(gl){
 		const width = gl.canvas.width, height = gl.canvas.height;
 	
-		gl.progressive_depthBuffer = gl.createRenderbuffer();
-		gl.bindRenderbuffer(gl.RENDERBUFFER, gl.progressive_depthBuffer);
-		gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height);
 		
+
+		//gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height);
+		gl.bindTexture(gl.TEXTURE_2D, gl.depth_Texture);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24,
+			width, height, 0,
+			gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
 		
 		gl.bindTexture(gl.TEXTURE_2D,gl.progressiveTexture);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, gl.canvas.width,  gl.canvas.height, 0, gl.RGBA, gl.FLOAT, null);
@@ -255,7 +267,7 @@ function setup(gl){
 		gl.framebufferTexture2D(gl.FRAMEBUFFER,  gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gl.progressiveTexture, 0);
 		
 		// make a depth buffer and the same size as the targetTexture
-		gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, gl.progressive_depthBuffer);
+		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, gl.depth_Texture, 0);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 		
 	})(gl);

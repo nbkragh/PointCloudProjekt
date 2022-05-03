@@ -23,11 +23,14 @@
 		in vec2 v_Texcoord;
 
 		uniform sampler2D u_progressive_texture;
+		uniform sampler2D u_depth_texture;
 		uniform sampler2D u_singlepoints_texture;
 		out vec4 outColor;
 
 		void main() {
 			outColor = texture(u_progressive_texture, v_Texcoord);
+			
+			gl_FragDepth = texture(u_depth_texture, v_Texcoord).r;
 		}
 	  </script>
 
@@ -53,7 +56,7 @@
 				uint annotationColorIndex = texelFetch(segmentToAnnotationTexture, ivec2(0, round(a_SegmentTexCoord)),0).r;
 				v_Color.xyz = texelFetch(annotationColorTexture, ivec2(0, annotationColorIndex ), 0).xyz;
 			}else{
-				v_Color.xyz = a_RealColor.xyz, 1.0;
+				v_Color.xyz = a_RealColor.xyz;
 			}
 			v_Color.a = 1.0;
         }
@@ -66,7 +69,11 @@
 		void main() {
             float dist = distance(gl_PointCoord, vec2(0.5, 0.5));
 			if(dist < 0.25) {
-				FragColor = v_Color;
+				float roundshadow = 0.0;
+				
+				roundshadow = clamp(pow(dist + 0.3, 3.0) - gl_FragCoord.z/7.0 , 0.0, 1.0 );
+				FragColor.xyz = v_Color.xyz - roundshadow; //-vec4(roundshadow,roundshadow,roundshadow,0.0);
+				FragColor.a = 1.0;
 			} else {
 				discard; 
 			}
@@ -95,12 +102,12 @@
     <script id="picking-fragment-shader" type="x-shader/x-fragment">#version 300 es
 		precision highp float; 
         in vec4 v_Color;
-		out vec4 FragColor;
+		out vec4 outColor;
 
 		void main() {
             float dist = distance(gl_PointCoord, vec2(0.5, 0.5));
 			if(dist < 0.25) {
-				FragColor = v_Color;
+				outColor = v_Color;
 			} else {
 				discard; 
 			}
@@ -120,22 +127,22 @@
         uniform mat4 M;
 
         void main(){
-            gl_Position = P*V*M*a_Position;
+            gl_Position = P*V*M*(a_Position);
 			gl_PointSize = 40.0*(1.0-0.53*atan(gl_Position.z));
-			gl_Position.z = -1.0; 
+			
 			v_Color = a_Color;
         }
     </script>
     <script id="singles-fragment-shader" type="x-shader/x-fragment">#version 300 es
 		precision highp float; 
         in vec4 v_Color;
-		out vec4 FragColor;
+		out vec4 outColor;
 
 		void main() {
             float dist = distance(gl_PointCoord, vec2(0.5, 0.5));
-			if(dist < 0.40 && dist > 0.25) {
-				FragColor.xyz = v_Color.xyz;
-				FragColor.a = 1.0;
+			if(dist < 0.35 && dist > 0.25) {
+				outColor.xyz = v_Color.xyz;
+				outColor.a = 1.0;
 			} else {
 				discard; 
 			}

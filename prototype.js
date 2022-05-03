@@ -125,6 +125,7 @@ window.onload = function () {
 			gl.uniformMatrix4fv(gl.sV, false, flatten(gl.Vvalues));
 			gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlesIndex);
 			gl.drawElements(gl.POINTS, gl.data.singlePointNext, gl.UNSIGNED_SHORT, 0);
+			
 		}
 	}
 	var printtest = true;
@@ -252,46 +253,41 @@ async function loadSegments(gl, path){
 		});
 		gl.history = new History(gl.data.segmentToAnnotationMapping,names, null);
 		
-		setSegmentToAnnotionTextureData(gl);
-		setAnnotationColorsTextureData(gl);
+		setSegmentToAnnotionTextureData(gl, gl.data.segmentToAnnotationMapping);
+		setAnnotationColorsTextureData(gl,gl.data.annotationColors);
 		gl.cameramoving = false;
 		gl.downloading = false;
 	}); 
 
-	function setAnnotationColorsTextureData(gl){
+	function setAnnotationColorsTextureData(gl, annotationColors){
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D,gl.annotationColorsTexture);
 		
-		segmentColors = Float32Array.from(gl.data.annotationColors.flat());
+		segmentColors = Float32Array.from(annotationColors.flat());
 		// void gl.texImage2D(target, level, internalformat, width, height, border, format, type, ImageData source);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, 1,  segmentColors.length/3, 0, gl.RGB, gl.FLOAT, segmentColors);
 		
 	}
 }
 	////////////// brugt af canvas.onclick i navigation.js
-function setSegmentToAnnotionTextureData(gl){
+function setSegmentToAnnotionTextureData(gl, StAm){
 	gl.activeTexture(gl.TEXTURE1);
 	gl.bindTexture(gl.TEXTURE_2D,gl.segmentsToAnnotationsTexture);
-	annotations = Uint32Array.from(gl.data.segmentToAnnotationMapping);
+	annotations = Uint32Array.from(StAm);
 	gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI , 1, annotations.length, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, annotations);
 	gl.cameramoving = true;
 }
 
 function setSinglesBufferData(gl, newPoint){
-	console.log(newPoint);
 	gl.bindVertexArray(gl.buffers.singlesVAO);
 	gl.data.singlePointVertices[(gl.data.singlePointNext*3)] = newPoint[0];
 	gl.data.singlePointVertices[(gl.data.singlePointNext*3)+1] = newPoint[1];
 	gl.data.singlePointVertices[(gl.data.singlePointNext*3)+2] = newPoint[2];
-	console.log("last gl.data.singlePointVertices",gl.data.singlePointVertices[(gl.data.singlePointNext*3)],
-	gl.data.singlePointVertices[(gl.data.singlePointNext*3)+1],
-	gl.data.singlePointVertices[(gl.data.singlePointNext*3)+2]);
 	gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
 	gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices, gl.STATIC_DRAW);
 	//gl.bufferSubData(gl.ARRAY_BUFFER, gl.data.singlePointNext*3, newPoint.slice(0, -1), 0);
 	
 	gl.data.singlePointIndices[gl.data.singlePointNext] = gl.data.singlePointNext;
-	console.log(gl.data.singlePointIndices);
 	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlesIndex);
 	gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, gl.data.singlePointIndices, gl.STATIC_DRAW);
 	gl.data.singlePointNext++;
