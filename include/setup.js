@@ -7,7 +7,7 @@
 function setup(gl){
 	
 	gl.enable(gl.DEPTH_TEST);
-	gl.clearColor(1.0, 1.0, 1.0, 0.0);
+	gl.clearColor(0.0, 0.0, 0.0, 0.0);
 	
 	gl.nav = {};
 	gl.nav.eye = vec3(-10.0, 2.0, -2.0);
@@ -98,21 +98,25 @@ function setup(gl){
 
 		gl.buffers.singlePointVertices = gl.createBuffer()
 		if (!initArrayBuffer(gl,gl.buffers.singlePointVertices, gl.data.singlePointLimit*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_Position', gl.singles_program,gl.STATIC_DRAW)) {return -1}
+		gl.data.singlePointVertices[0] = 60000;
+		gl.data.singlePointVertices[1] = 60000;
+		gl.data.singlePointVertices[2] = 60000;
 		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
 		gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices,gl.STATIC_DRAW );
 		
-		gl.buffers.singlePointColors = gl.createBuffer();
-		if (!initArrayBuffer(gl,gl.buffers.singlePointColors, gl.data.singlePointLimit*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_Color', gl.singles_program,gl.STATIC_DRAW)) {return -1}
-		gl.data.singlePointColors[0] = 1; gl.data.singlePointColors[1] = 0; gl.data.singlePointColors[2] = 0;
-		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointColors);
-		gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointColors,gl.STATIC_DRAW );
+		gl.buffers.singlePointColorIndices = gl.createBuffer();
+		if (!initArrayBuffer(gl, gl.buffers.singlePointColorIndices, gl.bufferPointLimit*Uint16Array.BYTES_PER_ELEMENT, 1, gl.UNSIGNED_SHORT, 'a_AnnotationColorCoord', gl.singles_program,gl.DYNAMIC_DRAW)) {return -1}
+		
+		//if (!initArrayBuffer(gl,gl.buffers.singlePointColors, gl.data.singlePointLimit*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_Color', gl.singles_program,gl.STATIC_DRAW)) {return -1}
+		//gl.data.singlePointColors[0] = 1; gl.data.singlePointColors[1] = 0; gl.data.singlePointColors[2] = 0;
+		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointColorIndices);
+		gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointColorIndices,gl.STATIC_DRAW );
 		
 
 		gl.buffers.singlesIndex = gl.createBuffer();
 		if (!gl.buffers.singlesIndex) return -1;
 		gl.data.singlePointIndices[0] = 0;
 		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlesIndex);
-		console.log("size of gl.data.singlePointIndices", gl.data.singlePointIndices.length);
 		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,gl.data.singlePointLimit*Uint16Array.BYTES_PER_ELEMENT, gl.STATIC_DRAW); 
 
 		gl.bindVertexArray(null);
@@ -134,7 +138,12 @@ function setup(gl){
 				console.log('Failed to get the storage location of ' + attribute);
 				return false;
 			}
-			gl.vertexAttribPointer(a_attribute, num, type, false, 0, 0);
+
+			if(type === gl.FLOAT){ 
+				gl.vertexAttribPointer(a_attribute, num, type, false, 0, 0);
+			} else {
+				gl.vertexAttribIPointer(a_attribute, num, type, false, 0, 0);
+			}
 			// Enable the assignment of the buffer object to the attribute variable
 			gl.enableVertexAttribArray(a_attribute);
 
@@ -248,8 +257,6 @@ function setup(gl){
 
 	(function initProgressiveFrameBuffer(gl){
 		const width = gl.canvas.width, height = gl.canvas.height;
-	
-		
 
 		//gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height);
 		gl.bindTexture(gl.TEXTURE_2D, gl.depth_Texture);

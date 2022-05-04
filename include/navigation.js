@@ -131,15 +131,27 @@ function initEventHandlers(gl, canvas) {
 	canvas.onclick = function(event){
 		if(!gl.cameramoving){
 			const pixel = pickPixel(event);
-			if(document.getElementById('toggle_single').checked){
+			const clickedSegmentIndex = pixel[3];
+			if(document.getElementById('toggle_single').checked && clickedSegmentIndex < 255 && gl.chosenAnnotationIndex !== null){
 				setSinglesBufferData(gl, pixel);
+
+				const key = ''+pixel[0]+''+pixel[1]+''+pixel[2];	
+				const mappedPriorSinglesIndex = gl.data.singlePointCoordToIndex.get(key);
+
+				const singlesIndex = mappedPriorSinglesIndex ? mappedPriorSinglesIndex : gl.data.singlePointNext-1;
+
+				gl.data.singlePointCoordToIndex.get(key);
+
+				console.log(gl.data.singlePointIndices);
 				
+				gl.history.doSinglesChange(singlesIndex, gl.chosenAnnotationIndex)
 			}else {
-				const clickedSegmentIndex = pixel[3];
+				
 				if(clickedSegmentIndex < 255 && gl.chosenAnnotationIndex !== null){ 
+					const priorAnnotationIndex = gl.data.segmentToAnnotationMapping[clickedSegmentIndex];
 					gl.data.segmentToAnnotationMapping[clickedSegmentIndex] = gl.chosenAnnotationIndex;
 					setSegmentToAnnotionTextureData(gl,gl.data.segmentToAnnotationMapping);
-					gl.history.doSegmentsChange(gl.data.segmentToAnnotationMapping);
+					gl.history.doSegmentsChange(clickedSegmentIndex, priorAnnotationIndex,gl.chosenAnnotationIndex);
 				}
 			}
 		}
@@ -147,10 +159,13 @@ function initEventHandlers(gl, canvas) {
 
 	window.onkeydown = function(event){
 		if(event.ctrlKey && event.keyCode === 90){
-			gl.data.segmentToAnnotationMapping = gl.history.undoSegmentsChange();
-			setSegmentToAnnotionTextureData(gl,gl.data.segmentToAnnotationMapping);
 			event.preventDefault();
-	
+			var prior = gl.history.undoChange().data;
+			if(prior !== null){
+				gl.data.segmentToAnnotationMapping = prior;
+				setSegmentToAnnotionTextureData(gl,gl.data.segmentToAnnotationMapping);
+			}
+
 		}	
 	};
 }

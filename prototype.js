@@ -24,9 +24,10 @@ window.onload = function () {
 	gl.data.hashIds = new BigInt64Array(gl.bufferPointLimit);
 	gl.data.singlePointLimit = 500;
 	gl.data.singlePointVertices = new Float32Array(gl.data.singlePointLimit*3); 
-	gl.data.singlePointColors = new Float32Array(gl.data.singlePointLimit*3);
-	gl.data.singlePointIndices = new Uint16Array(gl.data.singlePointLimit);
+	gl.data.singlePointColorIndices = new Uint16Array(gl.data.singlePointLimit);
+	gl.data.singlePointIndices = new Int16Array(gl.data.singlePointLimit);
 	gl.data.singlePointNext = 1;
+	gl.data.singlePointCoordToIndex = new Map();
 	gl.data.annotationColors = Array();				// Array index = Annotation index
 	gl.data.segmentToAnnotationMapping = Array();	//Array index = segmentindex, Array value = Annotation index
 	gl.chosenAnnotationIndex = null;
@@ -251,7 +252,7 @@ async function loadSegments(gl, path){
 			names[key] =  data[key].name;
 			gl.AnnotationsSidebar.addElement(key, data[key].name, [...data[key].color]);
 		});
-		gl.history = new History(gl.data.segmentToAnnotationMapping,names, null);
+		gl.history = new History(gl.data.segmentToAnnotationMapping,names);
 		
 		setSegmentToAnnotionTextureData(gl, gl.data.segmentToAnnotationMapping);
 		setAnnotationColorsTextureData(gl,gl.data.annotationColors);
@@ -280,18 +281,41 @@ function setSegmentToAnnotionTextureData(gl, StAm){
 
 function setSinglesBufferData(gl, newPoint){
 	gl.bindVertexArray(gl.buffers.singlesVAO);
-	gl.data.singlePointVertices[(gl.data.singlePointNext*3)] = newPoint[0];
-	gl.data.singlePointVertices[(gl.data.singlePointNext*3)+1] = newPoint[1];
-	gl.data.singlePointVertices[(gl.data.singlePointNext*3)+2] = newPoint[2];
-	gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
-	gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices, gl.STATIC_DRAW);
-	//gl.bufferSubData(gl.ARRAY_BUFFER, gl.data.singlePointNext*3, newPoint.slice(0, -1), 0);
+	const key = ''+newPoint[0]+''+newPoint[1]+''+newPoint[2];	
+	const mappedSinglesIndex = gl.data.singlePointCoordToIndex.get(key);
+
+	if(!mappedSinglesIndex){ // single punkt er ikke  blevet ændret før
+		gl.data.singlePointCoordToIndex.set(key, gl.data.singlePointNext);
+
+		gl.data.singlePointVertices[(gl.data.singlePointNext*3)] = newPoint[0];
+		gl.data.singlePointVertices[(gl.data.singlePointNext*3)+1] = newPoint[1];
+		gl.data.singlePointVertices[(gl.data.singlePointNext*3)+2] = newPoint[2];
+		
+		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
+		gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices, gl.STATIC_DRAW);
+		//gl.bufferSubData(gl.ARRAY_BUFFER, gl.data.singlePointNext*3, newPoint.slice(0, -1), 0);
+		
+		gl.data.singlePointIndices[gl.data.singlePointNext] = gl.data.singlePointNext;
+		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlesIndex);
+		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, gl.data.singlePointIndices, gl.STATIC_DRAW);
+
+		gl.data.singlePointColorIndices[gl.data.singlePointNext] = gl.chosenAnnotationIndex;
+		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointColorIndices);
+		gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointColorIndices, gl.STATIC_DRAW);
+
+		gl.data.singlePointNext++;
+
 	
-	gl.data.singlePointIndices[gl.data.singlePointNext] = gl.data.singlePointNext;
-	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlesIndex);
-	gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, gl.data.singlePointIndices, gl.STATIC_DRAW);
-	gl.data.singlePointNext++;
+	}else{//single punkt har været ændret før dvs. er allerede i single bufferne
+		gl.data.singlePointColorIndices[mappedSinglesIndex] = gl.chosenAnnotationIndex;
+		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointColors);
+		gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointColorIndices, gl.STATIC_DRAW);
+	}
+
+
 	gl.bindVertexArray(null);
+	console.log(gl.data.singlePointColorIndices);
+	
 }
 
 //////////////////////////////////////////////////////////////////////////// PICKING
@@ -314,6 +338,7 @@ function pickPixel(event) {
 	return texel;
 
 	function updatePointMarker(newPosition){
+		if( newPosition[0] === 0 && newPosition[1] === 0 && newPosition[2] === 0){newPosition[0] = 60000; newPosition[1] = 60000;newPosition[2] = 60000;}
 		gl.useProgram(gl.singles_program);
 		gl.bindVertexArray(gl.buffers.singlesVAO);
 		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);

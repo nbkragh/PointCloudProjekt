@@ -45,46 +45,61 @@ class Node{
 	}		
 }
 
-
 class History{
-	constructor(OriginalSegmentToAnnotation,annotationNames, OriginalSingles){
-		this.SegmentToAnnotationStack = Array([...OriginalSegmentToAnnotation]);
+	constructor(OriginalSegmentToAnnotation,annotationNames){
+		//{type: "singles", data: [...OriginalSingles]}
+		//{type: "segments", data : [...OriginalSegmentToAnnotation]}
+		this.OriginalSegmentToAnnotation = OriginalSegmentToAnnotation;
+		this.changeStack = Array();
 		this.annotationNames = annotationNames;
 		this.sumOfSegmentsChanges ;
-		this.segmentToAnnotationHead = this.SegmentToAnnotationStack.length - 1;
-
-		this.singlesStack = Array(OriginalSingles);
+		this.changeStackHead = this.changeStack.length - 1;
 	}
-	doSegmentsChange(newSTA){
-		if(this.segmentToAnnotationHead < this.SegmentToAnnotationStack.length - 1){
+	doSegmentsChange(segmentIndex, from, to){
+		if(this.changeStackHead < this.changeStack.length - 1){
 			//console.log("this.segmentsHead < this.segmentsStack.length - 1",...this.segmentsStack)
-			this.SegmentToAnnotationStack = this.SegmentToAnnotationStack.slice(0,this.segmentToAnnotationHead+1)
+			this.changeStack = this.changeStack.slice(0,this.changeStackHead+1)
 		}
 		//console.log("doSegmentsChange before",this.segmentsHead,...this.segmentsStack )
-		this.SegmentToAnnotationStack.push([...newSTA]);
+		this.changeStack.push({'type': "segments", 'id': segmentIndex, 'from': from, 'to' : to});
 		
-		this.segmentToAnnotationHead++;
-		this.updateSumOfSegmentChanges(this.SegmentToAnnotationStack[this.segmentToAnnotationHead]);
-		this.sumOfSegmentChanges()
+		this.updateChanges()
+	}
+	doSinglesChange(singlesIndex, from , to){
+		if(this.changeStackHead < this.changeStack.length - 1){
+			//console.log("this.segmentsHead < this.segmentsStack.length - 1",...this.segmentsStack)
+			this.changeStack = this.changeStack.slice(0,this.changeStackHead+1)
+		}
+		this.changeStack.push({type: "singles", 'id': singlesIndex, 'from': from, 'to' : to});
+		this.updateChanges()
+	}
+
+	updateChanges(){
+		this.changeStackHead++;
+		//this.updateSumOfSegmentChanges(this.changeStack[this.changeStackHead]);
+		//this.sumOfSegmentChanges()
 		//console.log("doSegmentsChange after",this.segmentsHead,...this.segmentsStack )
 	}
-	typeOfLastchange(){
-		this.SegmentToAnnotationStack[this.segmentToAnnotationHead]
-	}
-	undoSegmentsChange(){
+
+	undoChange(){
 		//console.log("undoSegmentsChange before",this.segmentsHead,...this.segmentsStack )
-		this.segmentToAnnotationHead > 0 ? --this.segmentToAnnotationHead : this.segmentToAnnotationHead = 0;
-		this.updateSumOfSegmentChanges(this.SegmentToAnnotationStack[this.segmentToAnnotationHead]);
-		//console.log("undoSegmentsChange after",this.segmentsHead,...this.segmentsStack )
-		this.sumOfSegmentChanges()
-		return [...this.SegmentToAnnotationStack[this.segmentToAnnotationHead]]
+		if(this.changeStackHead > 0){
+			--this.changeStackHead;
+			//this.updateSumOfSegmentChanges(this.changeStack[this.changeStackHead]);
+			
+			//this.sumOfSegmentChanges();
+			return [...this.changeStack[this.changeStackHead]]
+		}else{
+			return null;
+		}
+		
 	}
 
 	updateSumOfSegmentChanges(segments){
 		this.sumOfSegmentsChanges = Array();
-		for (let i = 0; i < this.SegmentToAnnotationStack[0].length; i++) {
-			if(segments[i] !== this.SegmentToAnnotationStack[0][i] ){
-				this.sumOfSegmentsChanges[i] = "Segment "+this.SegmentToAnnotationStack[0][i]+" changed to "+this.annotationNames[segments[i]];
+		for (let i = 0; i < this.changeStack[0].length; i++) {
+			if(segments[i] !== this.changeStack[0][i] ){
+				this.sumOfSegmentsChanges[i] = "Segment "+this.changeStack[0][i]+" changed to "+this.annotationNames[segments[i]];
 			}
 		}
 	}
