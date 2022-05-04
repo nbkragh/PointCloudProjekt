@@ -113,10 +113,10 @@ function setup(gl){
 		gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointColorIndices,gl.STATIC_DRAW );
 		
 
-		gl.buffers.singlesIndex = gl.createBuffer();
-		if (!gl.buffers.singlesIndex) return -1;
+		gl.buffers.singlePointIndices = gl.createBuffer();
+		if (!gl.buffers.singlePointIndices) return -1;
 		gl.data.singlePointIndices[0] = 0;
-		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlesIndex);
+		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlePointIndices);
 		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,gl.data.singlePointLimit*Uint16Array.BYTES_PER_ELEMENT, gl.STATIC_DRAW); 
 
 		gl.bindVertexArray(null);

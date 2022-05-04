@@ -53,32 +53,34 @@ class History{
 		this.changeStack = Array();
 		this.annotationNames = annotationNames;
 		this.sumOfSegmentsChanges ;
-		this.changeStackHead = this.changeStack.length - 1;
+		this.changeStackHead = 0;
 	}
 	doSegmentsChange(segmentIndex, from, to){
-		if(this.changeStackHead < this.changeStack.length - 1){
-			//console.log("this.segmentsHead < this.segmentsStack.length - 1",...this.segmentsStack)
-			this.changeStack = this.changeStack.slice(0,this.changeStackHead+1)
+		//console.log("this.changeStackHead ",this.changeStackHead, "this.changeStack.length ",this.changeStack.length)
+		if(this.changeStackHead < this.changeStack.length){
+			
+			this.changeStack = this.changeStack.slice(0,this.changeStackHead)
 		}
 		//console.log("doSegmentsChange before",this.segmentsHead,...this.segmentsStack )
-		this.changeStack.push({'type': "segments", 'id': segmentIndex, 'from': from, 'to' : to});
+		this.changeStack.push({type: "segments", 'id': segmentIndex, 'from': from, 'to' : to});
 		
-		this.updateChanges()
+		this.updateChanges();
 	}
-	doSinglesChange(singlesIndex, from , to){
-		if(this.changeStackHead < this.changeStack.length - 1){
+	doSinglesChange(singlesIndex, from , to, original){
+		if(this.changeStackHead < this.changeStack.length){
 			//console.log("this.segmentsHead < this.segmentsStack.length - 1",...this.segmentsStack)
-			this.changeStack = this.changeStack.slice(0,this.changeStackHead+1)
+			this.changeStack = this.changeStack.slice(0,this.changeStackHead)
 		}
-		this.changeStack.push({type: "singles", 'id': singlesIndex, 'from': from, 'to' : to});
-		this.updateChanges()
+		this.changeStack.push({type: "single", 'id': singlesIndex, 'from': from, 'to' : to, 'original': original});
+		this.updateChanges();
 	}
 
 	updateChanges(){
 		this.changeStackHead++;
+
 		//this.updateSumOfSegmentChanges(this.changeStack[this.changeStackHead]);
 		//this.sumOfSegmentChanges()
-		//console.log("doSegmentsChange after",this.segmentsHead,...this.segmentsStack )
+		//console.log("change after",this.changeStackHead,...this.changeStack )
 	}
 
 	undoChange(){
@@ -88,7 +90,8 @@ class History{
 			//this.updateSumOfSegmentChanges(this.changeStack[this.changeStackHead]);
 			
 			//this.sumOfSegmentChanges();
-			return [...this.changeStack[this.changeStackHead]]
+			//console.log("undo change",this.changeStackHead,...this.changeStack )
+			return this.changeStack[this.changeStackHead]
 		}else{
 			return null;
 		}
@@ -141,7 +144,7 @@ class AnnotationsSidebar{
 			//console.log(newAnnotationElement.id,event.target.parentElement)
 			//var annotationID = event.target.parentElement.id.split("_")[1];
 			//var annotationID = 
-			gl.chosenAnnotationIndex = newAnnotationElement.id;
+			gl.chosenAnnotationIndex = parseInt(newAnnotationElement.id);
 		}
 	}
 }

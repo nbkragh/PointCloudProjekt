@@ -71,8 +71,6 @@ window.onload = function () {
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, gl.progressive_FrameBuffer);
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-			//gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-			//gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 			drawCloudData(gl,gl.lastdrawingsize);
 			gl.cameramoving = false;
 		}else /*if(gl.datalist.datasize > 0) */{
@@ -124,7 +122,7 @@ window.onload = function () {
 			gl.useProgram(gl.singles_program);
 			gl.bindVertexArray(gl.buffers.singlesVAO);
 			gl.uniformMatrix4fv(gl.sV, false, flatten(gl.Vvalues));
-			gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlesIndex);
+			gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlePointIndices);
 			gl.drawElements(gl.POINTS, gl.data.singlePointNext, gl.UNSIGNED_SHORT, 0);
 			
 		}
@@ -248,7 +246,7 @@ async function loadSegments(gl, path){
 		var names = Array();
 		Object.keys(data).forEach(key => {
 			gl.data.annotationColors[key] = data[key].color;
-			gl.data.segmentToAnnotationMapping[key] = key;
+			gl.data.segmentToAnnotationMapping[key] = parseInt(key);
 			names[key] =  data[key].name;
 			gl.AnnotationsSidebar.addElement(key, data[key].name, [...data[key].color]);
 		});
@@ -279,43 +277,48 @@ function setSegmentToAnnotionTextureData(gl, StAm){
 	gl.cameramoving = true;
 }
 
-function setSinglesBufferData(gl, newPoint){
+
+function addPointToSinglesBufferData(gl, newPoint){
 	gl.bindVertexArray(gl.buffers.singlesVAO);
 	const key = ''+newPoint[0]+''+newPoint[1]+''+newPoint[2];	
-	const mappedSinglesIndex = gl.data.singlePointCoordToIndex.get(key);
+	gl.data.singlePointCoordToIndex.set(key, gl.data.singlePointNext);
 
-	if(!mappedSinglesIndex){ // single punkt er ikke  blevet ændret før
-		gl.data.singlePointCoordToIndex.set(key, gl.data.singlePointNext);
+	gl.data.singlePointVertices[(gl.data.singlePointNext*3)] = newPoint[0];
+	gl.data.singlePointVertices[(gl.data.singlePointNext*3)+1] = newPoint[1];
+	gl.data.singlePointVertices[(gl.data.singlePointNext*3)+2] = newPoint[2];
+	gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
+	gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices, gl.STATIC_DRAW);
 
-		gl.data.singlePointVertices[(gl.data.singlePointNext*3)] = newPoint[0];
-		gl.data.singlePointVertices[(gl.data.singlePointNext*3)+1] = newPoint[1];
-		gl.data.singlePointVertices[(gl.data.singlePointNext*3)+2] = newPoint[2];
-		
-		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
-		gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointVertices, gl.STATIC_DRAW);
-		//gl.bufferSubData(gl.ARRAY_BUFFER, gl.data.singlePointNext*3, newPoint.slice(0, -1), 0);
-		
-		gl.data.singlePointIndices[gl.data.singlePointNext] = gl.data.singlePointNext;
-		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlesIndex);
-		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, gl.data.singlePointIndices, gl.STATIC_DRAW);
+	gl.data.singlePointColorIndices[gl.data.singlePointNext] = gl.chosenAnnotationIndex;
+	gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointColorIndices);
+	gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointColorIndices, gl.STATIC_DRAW);
 
-		gl.data.singlePointColorIndices[gl.data.singlePointNext] = gl.chosenAnnotationIndex;
-		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointColorIndices);
-		gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointColorIndices, gl.STATIC_DRAW);
+	gl.data.singlePointIndices[gl.data.singlePointNext] = gl.data.singlePointNext;
+	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlePointIndices);
+	gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, gl.data.singlePointIndices, gl.STATIC_DRAW);
 
-		gl.data.singlePointNext++;
+	gl.data.singlePointCoordToIndex.set(key, gl.data.singlePointNext);
 
-	
-	}else{//single punkt har været ændret før dvs. er allerede i single bufferne
-		gl.data.singlePointColorIndices[mappedSinglesIndex] = gl.chosenAnnotationIndex;
-		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointColors);
-		gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointColorIndices, gl.STATIC_DRAW);
-	}
-
-
+	gl.data.singlePointNext++;
 	gl.bindVertexArray(null);
-	console.log(gl.data.singlePointColorIndices);
-	
+}
+function updatePointInSinglesBufferData(gl, pointID, newAnnotationColorID, originalAnnotationColorID){
+	gl.bindVertexArray(gl.buffers.singlesVAO);
+	gl.data.singlePointColorIndices[pointID] = newAnnotationColorID;
+	gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointColorIndices);
+	gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointColorIndices, gl.STATIC_DRAW);
+
+	if(originalAnnotationColorID === newAnnotationColorID){
+		//TODO udvid med korrekt opdatering af singles buffer
+		gl.data.singlePointIndices[pointID] = -1;
+		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlePointIndices);
+		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, gl.data.singlePointIndices, gl.STATIC_DRAW);
+		const key = ''+gl.data.singlePointVertices[(pointID)*3]+''+gl.data.singlePointVertices[(pointID)*3+1]+''+gl.data.singlePointVertices[(pointID)*3+2];
+		gl.data.singlePointCoordToIndex.delete(key);
+		console.log(gl.data.singlePointCoordToIndex)
+
+	}
+	gl.bindVertexArray(null);
 }
 
 //////////////////////////////////////////////////////////////////////////// PICKING

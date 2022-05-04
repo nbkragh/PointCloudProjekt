@@ -132,38 +132,45 @@ function initEventHandlers(gl, canvas) {
 		if(!gl.cameramoving){
 			const pixel = pickPixel(event);
 			const clickedSegmentIndex = pixel[3];
+			const clickedAnnotationIndex = gl.data.segmentToAnnotationMapping[clickedSegmentIndex];
 			if(document.getElementById('toggle_single').checked && clickedSegmentIndex < 255 && gl.chosenAnnotationIndex !== null){
-				setSinglesBufferData(gl, pixel);
-
 				const key = ''+pixel[0]+''+pixel[1]+''+pixel[2];	
+				var singlesIndex;
+				var priorColorIndex;
 				const mappedPriorSinglesIndex = gl.data.singlePointCoordToIndex.get(key);
-
-				const singlesIndex = mappedPriorSinglesIndex ? mappedPriorSinglesIndex : gl.data.singlePointNext-1;
-
-				gl.data.singlePointCoordToIndex.get(key);
-
-				console.log(gl.data.singlePointIndices);
-				
-				gl.history.doSinglesChange(singlesIndex, gl.chosenAnnotationIndex)
-			}else {
-				
-				if(clickedSegmentIndex < 255 && gl.chosenAnnotationIndex !== null){ 
-					const priorAnnotationIndex = gl.data.segmentToAnnotationMapping[clickedSegmentIndex];
-					gl.data.segmentToAnnotationMapping[clickedSegmentIndex] = gl.chosenAnnotationIndex;
-					setSegmentToAnnotionTextureData(gl,gl.data.segmentToAnnotationMapping);
-					gl.history.doSegmentsChange(clickedSegmentIndex, priorAnnotationIndex,gl.chosenAnnotationIndex);
+				if(mappedPriorSinglesIndex){ // er dette single punkt allerede i bufferen?
+					
+					singlesIndex = mappedPriorSinglesIndex;
+					priorColorIndex = gl.data.singlePointColorIndices[singlesIndex];
+					updatePointInSinglesBufferData(gl, singlesIndex, gl.chosenAnnotationIndex, null )
+				} else{
+					singlesIndex = gl.data.singlePointNext;
+					priorColorIndex = clickedAnnotationIndex;
+					addPointToSinglesBufferData(gl, pixel);
 				}
+				
+				gl.history.doSinglesChange(singlesIndex, priorColorIndex ,gl.chosenAnnotationIndex, clickedAnnotationIndex)
+
+			}else if(clickedSegmentIndex < 255 && gl.chosenAnnotationIndex !== null){ 
+				const priorAnnotationIndex = gl.data.segmentToAnnotationMapping[clickedSegmentIndex];
+				gl.data.segmentToAnnotationMapping[clickedSegmentIndex] = gl.chosenAnnotationIndex;
+				setSegmentToAnnotionTextureData(gl,gl.data.segmentToAnnotationMapping);
+				gl.history.doSegmentsChange(clickedSegmentIndex, priorAnnotationIndex,gl.chosenAnnotationIndex);
 			}
+		
 		}
 	};
 
 	window.onkeydown = function(event){
 		if(event.ctrlKey && event.keyCode === 90){
 			event.preventDefault();
-			var prior = gl.history.undoChange().data;
-			if(prior !== null){
-				gl.data.segmentToAnnotationMapping = prior;
+			var prior = gl.history.undoChange();
+			console.log("crtil+z: ", prior)
+			if(prior?.type === "segments"){
+				gl.data.segmentToAnnotationMapping[prior.id] = prior.from;
 				setSegmentToAnnotionTextureData(gl,gl.data.segmentToAnnotationMapping);
+			}else if(prior !== null){
+				updatePointInSinglesBufferData(gl, prior.id, prior.from, prior.original);
 			}
 
 		}	
