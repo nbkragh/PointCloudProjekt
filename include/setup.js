@@ -62,8 +62,8 @@ function setup(gl){
 
 		gl.buffers.vertices = gl.createBuffer();
 		if (!initArrayBuffer(gl,gl.buffers.vertices, gl.bufferPointLimit*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_Position', gl.progressive_program,gl.DYNAMIC_DRAW)) {return -1}
-		gl.buffers.realColors = gl.createBuffer();
-		if (!initArrayBuffer(gl,gl.buffers.realColors, gl.bufferPointLimit*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_RealColor', gl.progressive_program,gl.DYNAMIC_DRAW)) {return -1}
+		//gl.buffers.realColors = gl.createBuffer();
+		//if (!initArrayBuffer(gl,gl.buffers.realColors, gl.bufferPointLimit*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_RealColor', gl.progressive_program,gl.DYNAMIC_DRAW)) {return -1}
 		gl.buffers.segmentColorIndices = gl.createBuffer();
 		if (!initArrayBuffer(gl, gl.buffers.segmentColorIndices, gl.bufferPointLimit*Float32Array.BYTES_PER_ELEMENT, 1, gl.FLOAT, 'a_SegmentTexCoord', gl.progressive_program,gl.DYNAMIC_DRAW)) {return -1}
 		

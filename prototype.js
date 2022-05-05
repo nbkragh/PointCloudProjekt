@@ -16,12 +16,14 @@ window.onload = function () {
 	gl.downloading = false;
 	gl.cameramoving = false;
 	gl.data = {};
+	
 	gl.data.pointlimit = 5*gl.bufferPointLimit;
 	gl.data.indices = new Uint32Array(gl.bufferPointLimit);
 	gl.data.vertices = new Float32Array(gl.bufferPointLimit*3);
-	gl.data.realColors = new Float32Array(gl.bufferPointLimit*3);
+	//gl.data.realColors = new Float32Array(gl.bufferPointLimit*3);
 	gl.data.segmentIndices = new Float32Array(gl.bufferPointLimit);
-	gl.data.hashIds = new BigInt64Array(gl.bufferPointLimit);
+	//gl.data.hashIds = new BigInt64Array(gl.bufferPointLimit);
+	gl.data.singlesOffset = 0;
 	gl.data.singlePointLimit = 500;
 	gl.data.singlePointVertices = new Float32Array(gl.data.singlePointLimit*3); 
 	gl.data.singlePointColorIndices = new Uint16Array(gl.data.singlePointLimit);
@@ -30,13 +32,17 @@ window.onload = function () {
 	gl.data.singlePointCoordToIndex = new Map();
 	gl.data.annotationColors = Array();				// Array index = Annotation index
 	gl.data.segmentToAnnotationMapping = Array();	//Array index = segmentindex, Array value = Annotation index
+	
 	gl.chosenAnnotationIndex = null;
+	
 	gl.packageList = {};
 	gl.datalist = new List();
 	gl.bufferempty = true;
 	gl.lastdrawingsize = 0;
 	gl.nextPackage = 0;
+	
 	gl.history;
+	
 	gl.AnnotationsSidebar = new AnnotationsSidebar(gl);
 
 
@@ -91,18 +97,19 @@ window.onload = function () {
 			gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.vertices);
 			gl.bufferData(gl.ARRAY_BUFFER, gl.data.vertices,gl.STATIC_DRAW );
 			
-			gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.realColors);
-			gl.bufferData(gl.ARRAY_BUFFER, gl.data.realColors,gl.STATIC_DRAW );
+			//gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.realColors);
+			//gl.bufferData(gl.ARRAY_BUFFER, gl.data.realColors,gl.STATIC_DRAW );
 					
 			gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.segmentColorIndices);
 			gl.bufferData(gl.ARRAY_BUFFER, gl.data.segmentIndices,gl.STATIC_DRAW);
 
 			gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.index);
 			gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, gl.data.indices,gl.STATIC_DRAW);
+			gl.bindVertexArray(null);
 
 		}	
 		function drawCloudData(gl, to){
-			gl.lastdrawingsize = to;
+			gl.lastdrawingsize = to ? to: 0;
 			gl.useProgram(gl.progressive_program);
 			gl.bindVertexArray(gl.buffers.progressiveVAO);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, gl.progressive_FrameBuffer);
@@ -205,9 +212,9 @@ window.onload = function () {
 				gl.data.vertices[verticeindex++] = parseFloat(result[lineindex][1]).toPrecision(4);
 				gl.data.vertices[verticeindex++] = parseFloat(result[lineindex][2]).toPrecision(4);
 				
-				gl.data.realColors[colorindex++] = result[lineindex][3];
-				gl.data.realColors[colorindex++] = result[lineindex][4];
-				gl.data.realColors[colorindex++] = result[lineindex][5];
+				//gl.data.realColors[colorindex++] = result[lineindex][3];
+				//gl.data.realColors[colorindex++] = result[lineindex][4];
+				//gl.data.realColors[colorindex++] = result[lineindex][5];
 
 				
 				/*let hash = pointTo64bit([result[lineindex][0],result[lineindex][1],result[lineindex][2]])

@@ -38,7 +38,7 @@
 		precision highp float;
 		precision mediump usampler2D;
         layout(location = 0) in vec4 a_Position;
-        layout(location = 1) in vec4 a_RealColor;
+        //layout(location = 1) in vec4 a_RealColor;
 		out vec4 v_Color;
 
 		uniform sampler2D annotationColorTexture;
@@ -56,7 +56,7 @@
 				uint annotationColorIndex = texelFetch(segmentToAnnotationTexture, ivec2(0, round(a_SegmentTexCoord)),0).r;
 				v_Color.xyz = texelFetch(annotationColorTexture, ivec2(0, annotationColorIndex ), 0).xyz;
 			}else{
-				v_Color.xyz = a_RealColor.xyz;
+				//v_Color.xyz = a_RealColor.xyz;
 			}
 			v_Color.a = 1.0;
         }
