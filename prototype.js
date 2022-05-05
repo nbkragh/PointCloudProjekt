@@ -73,6 +73,9 @@ window.onload = function () {
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 			drawCloudData(gl,gl.lastdrawingsize);
 			gl.cameramoving = false;
+
+///TESTING////{printtest = true;samples = 500;hashMap = new Map();step = Math.floor( Math.random()*1000);counter = 0;}
+
 		}else /*if(gl.datalist.datasize > 0) */{
 			//console.log('business as usual')
 			const data = gl.datalist.pop();
@@ -127,12 +130,18 @@ window.onload = function () {
 			
 		}
 	}
-	var printtest = true;
+	
 	const stepSize = 2;
 	const invStepSize = 1/stepSize;
 	const offset = [0,0,0];
 	const niveau = 0;
-
+/*
+	var printtest = true;
+	var samples = 500;
+	var testTimer;
+	var hashMap = new Map();
+	var step = Math.floor( Math.random()*1000);
+	var counter = 0;*/
 	////////////////////////////////////////////////////
 	const hashtestobject = Object();
 
@@ -155,8 +164,11 @@ window.onload = function () {
 				gl.downloadResult = null; gl.data = null;
 				console.error('error fetching text file: ',error)
 			}).then( text => {
+/////////TESTING//if(gl.nextPackage == 1){testTimer = performance.now();}
 				gl.downloadResult = parsePackageData(text, gl);
 				toBufferData(gl.downloadResult, gl);
+				
+/////////TESTING//if(gl.nextPackage == gl.packageList.files?.length){testTimer = performance.now() - testTimer; console.log(testTimer);}
 			})
 		}
 		gl.downloading = false;
@@ -209,13 +221,10 @@ window.onload = function () {
 				gl.data.indices[lineindex] = lineindex;
 				gl.data.segmentIndices[lineindex] = result[lineindex][6];
 				gl.data.length = lineindex;
+//////TESTING/////const key = ""+gl.data.vertices[verticeindex-2]+""+gl.data.vertices[verticeindex-1]+""+gl.data.vertices[verticeindex];if(printtest){if(counter % step === 0){hashMap.set(key, lineindex);--samples;}if( samples < 1){printtest = false;}counter++;}else{hashMap.get(key);}
+				
 			}
 			gl.datalist.add(gl.data);
-			
-			if(printtest){
-				printtest = false;
-				console.log(hashtestobject)
-			}
 		}
 		function pointTo64bit(point){
 
