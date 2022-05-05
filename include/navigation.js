@@ -132,9 +132,9 @@ function initEventHandlers(gl, canvas) {
 		if(!gl.cameramoving){
 			const pixel = pickPixel(event);
 			const clickedSegmentIndex = pixel[3];
-			const clickedAnnotationIndex = gl.data.segmentToAnnotationMapping[clickedSegmentIndex];
 			if(document.getElementById('toggle_single').checked && clickedSegmentIndex < 255 && gl.chosenAnnotationIndex !== null){
-				const key = ''+pixel[0]+''+pixel[1]+''+pixel[2];	
+				handleSinglePointChange(pixel);
+/*				const key = ''+pixel[0]+''+pixel[1]+''+pixel[2];	
 				var singlesIndex;
 				var priorColorIndex;
 				const mappedPriorSinglesIndex = gl.data.singlePointCoordToIndex.get(key);
@@ -150,12 +150,12 @@ function initEventHandlers(gl, canvas) {
 				}
 				
 				gl.history.doSinglesChange(singlesIndex, priorColorIndex ,gl.chosenAnnotationIndex, clickedAnnotationIndex)
-
+*/
 			}else if(clickedSegmentIndex < 255 && gl.chosenAnnotationIndex !== null){ 
-				const priorAnnotationIndex = gl.data.segmentToAnnotationMapping[clickedSegmentIndex];
-				gl.data.segmentToAnnotationMapping[clickedSegmentIndex] = gl.chosenAnnotationIndex;
-				setSegmentToAnnotionTextureData(gl,gl.data.segmentToAnnotationMapping);
-				gl.history.doSegmentsChange(clickedSegmentIndex, priorAnnotationIndex,gl.chosenAnnotationIndex);
+				//const priorAnnotationIndex = gl.data.segmentToAnnotationMapping[clickedSegmentIndex];
+				//gl.data.segmentToAnnotationMapping[clickedSegmentIndex] = gl.chosenAnnotationIndex;
+				handleSegmentToAnnotionChange(gl, clickedSegmentIndex);
+				//gl.history.doSegmentsChange(clickedSegmentIndex, priorAnnotationIndex,gl.chosenAnnotationIndex);
 			}
 		
 		}
@@ -167,8 +167,7 @@ function initEventHandlers(gl, canvas) {
 			var prior = gl.history.undoChange();
 			console.log("crtil+z: ", prior)
 			if(prior?.type === "segments"){
-				gl.data.segmentToAnnotationMapping[prior.id] = prior.from;
-				setSegmentToAnnotionTextureData(gl,gl.data.segmentToAnnotationMapping);
+				setSegmentToAnnotionTextureData(gl,prior.id,prior.from);
 			}else if(prior !== null){
 				updatePointInSinglesBufferData(gl, prior.id, prior.from, prior.original);
 			}

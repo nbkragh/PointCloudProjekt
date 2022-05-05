@@ -278,15 +278,45 @@ async function loadSegments(gl, path){
 	}
 }
 	////////////// brugt af canvas.onclick i navigation.js
-function setSegmentToAnnotionTextureData(gl, StAm){
-	gl.activeTexture(gl.TEXTURE1);
-	gl.bindTexture(gl.TEXTURE_2D,gl.segmentsToAnnotationsTexture);
-	annotations = Uint32Array.from(StAm);
-	gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI , 1, annotations.length, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, annotations);
-	gl.cameramoving = true;
+function handleSegmentToAnnotionChange(gl,clickedSegmentIndex){
+	const priorAnnotationIndex = gl.data.segmentToAnnotationMapping[clickedSegmentIndex];
+	setSegmentToAnnotionTextureData(gl,clickedSegmentIndex,gl.chosenAnnotationIndex)
+	gl.history.doSegmentsChange(clickedSegmentIndex, priorAnnotationIndex,gl.chosenAnnotationIndex);
+
 }
 
+function setSegmentToAnnotionTextureData(gl,clickedSegmentIndex, annotationIndex){
+	gl.data.segmentToAnnotationMapping[clickedSegmentIndex] = annotationIndex;
+	gl.activeTexture(gl.TEXTURE1);
+	gl.bindTexture(gl.TEXTURE_2D,gl.segmentsToAnnotationsTexture);
+	annotations = Uint32Array.from(gl.data.segmentToAnnotationMapping);
+	gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI , 1, annotations.length, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, annotations);
+	gl.cameramoving = true;
 
+}
+
+function handleSinglePointChange(pixel){
+	const key = ''+pixel[0]+''+pixel[1]+''+pixel[2];
+	const clickedSegmentIndex = pixel[3];
+	const clickedAnnotationIndex = gl.data.segmentToAnnotationMapping[clickedSegmentIndex];
+				
+	var singlesIndex;
+	var priorColorIndex;
+	const mappedPriorSinglesIndex = gl.data.singlePointCoordToIndex.get(key);
+	if(mappedPriorSinglesIndex){ // er dette single punkt allerede i bufferen?
+		
+		singlesIndex = mappedPriorSinglesIndex;
+		priorColorIndex = gl.data.singlePointColorIndices[singlesIndex];
+		updatePointInSinglesBufferData(gl, singlesIndex, gl.chosenAnnotationIndex, null )
+	} else{
+		singlesIndex = gl.data.singlePointNext;
+		priorColorIndex = clickedAnnotationIndex;
+		addPointToSinglesBufferData(gl, pixel);
+	}
+	
+	gl.history.doSinglesChange(singlesIndex, priorColorIndex ,gl.chosenAnnotationIndex, clickedAnnotationIndex)
+
+}
 function addPointToSinglesBufferData(gl, newPoint){
 	gl.bindVertexArray(gl.buffers.singlesVAO);
 	const key = ''+newPoint[0]+''+newPoint[1]+''+newPoint[2];	

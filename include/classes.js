@@ -142,8 +142,8 @@ class AnnotationsSidebar{
 
 		function elementButtonOnclick(event){
 			//console.log(newAnnotationElement.id,event.target.parentElement)
-			//var annotationID = event.target.parentElement.id.split("_")[1];
-			//var annotationID = 
+			document.getElementsByClassName('chosen')[0]?.classList.remove('chosen');
+			event.target.parentElement.classList.add("chosen");
 			gl.chosenAnnotationIndex = parseInt(newAnnotationElement.id);
 		}
 	}
