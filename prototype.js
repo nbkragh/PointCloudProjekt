@@ -9,7 +9,6 @@ window.onload = function () {
 	
 	fps = new FPS(window,document);
 	
-
 	gl.buffers = {};
 	gl.bufferPointLimit = 100000;
 	gl.downloadResult = null;	
@@ -17,13 +16,13 @@ window.onload = function () {
 	gl.cameramoving = false;
 	gl.data = {};
 	
-	gl.data.pointlimit = 5*gl.bufferPointLimit;
+	gl.data.downloadBufferPointLimit = 5*gl.bufferPointLimit;
 	gl.data.indices = new Uint32Array(gl.bufferPointLimit);
 	gl.data.vertices = new Float32Array(gl.bufferPointLimit*3);
 	//gl.data.realColors = new Float32Array(gl.bufferPointLimit*3);
 	gl.data.segmentIndices = new Float32Array(gl.bufferPointLimit);
-	//gl.data.hashIds = new BigInt64Array(gl.bufferPointLimit);
-	gl.data.singlesOffset = 0;
+	gl.data.hashIds = new BigInt64Array(gl.bufferPointLimit);
+
 	gl.data.singlePointLimit = 500;
 	gl.data.singlePointVertices = new Float32Array(gl.data.singlePointLimit*3); 
 	gl.data.singlePointColorIndices = new Uint16Array(gl.data.singlePointLimit);
@@ -40,6 +39,11 @@ window.onload = function () {
 	gl.bufferempty = true;
 	gl.lastdrawingsize = 0;
 	gl.nextPackage = 0;
+	
+	gl.hash = {};
+	gl.hash.stepSize = [];
+	gl.hash.invStepSize = [];
+	gl.hash.offset = [];
 	
 	gl.history;
 	
@@ -63,10 +67,9 @@ window.onload = function () {
 
 	function update(gl){
 		if(gl.bufferempty){
-			console.log('buffer empty')
-			gl.bufferempty = false;
 			let data = gl.datalist.pop();
 			if(data !== null){
+				gl.bufferempty = false;
 				setBuffers(gl, data);
 				drawCloudData(gl,data.length);
 			}
@@ -137,31 +140,24 @@ window.onload = function () {
 			
 		}
 	}
-	
-	const stepSize = 2;
-	const invStepSize = 1/stepSize;
-	const offset = [0,0,0];
-	const niveau = 0;
-/*
-	var printtest = true;
-	var samples = 500;
-	var testTimer;
-	var hashMap = new Map();
-	var step = Math.floor( Math.random()*1000);
-	var counter = 0;*/
+
 	////////////////////////////////////////////////////
 	const hashtestobject = Object();
-
+	var tests = 0;
+	var once = false;
 	async function download(gl, path){
 		gl.downloading = true;
 		if(Object.keys(gl.packageList).length === 0){
-			await fetch('packageslist.json').then(response => {
+			await fetch('model/distribute/packageslist.json').then(response => {
 				return response.json();
 			}, error => {
 				console.error('error fetching packageslist.json: ',error)
 			}).then( data =>{
-				console.log(data);
+				
 				gl.packageList = data;
+				/////////TESTING//hashParameters(data);
+				/////////TESTING//gl.hash.offset = gl.packageList.min;
+				/////////TESTING//console.log(gl.hash,gl.packageList);
 			}); 
 		}
 		if(gl.nextPackage < gl.packageList.files?.length){ // more non-rendered packages ?
@@ -171,11 +167,11 @@ window.onload = function () {
 				gl.downloadResult = null; gl.data = null;
 				console.error('error fetching text file: ',error)
 			}).then( text => {
-/////////TESTING//if(gl.nextPackage == 1){testTimer = performance.now();}
+				/////////TESTING//if(gl.nextPackage == 1){testTimer = performance.now();}
 				gl.downloadResult = parsePackageData(text, gl);
 				toBufferData(gl.downloadResult, gl);
 				
-/////////TESTING//if(gl.nextPackage == gl.packageList.files?.length){testTimer = performance.now() - testTimer; console.log(testTimer);}
+				/////////TESTING//if(gl.nextPackage == gl.packageList.files?.length){testTimer = performance.now() - testTimer; console.log(testTimer);}
 			})
 		}
 		gl.downloading = false;
@@ -200,7 +196,7 @@ window.onload = function () {
 		}
 		
 		function toBufferData(result, gl){
-			while( gl.data.pointlimit - gl.datalist.datasize < result.length){ // er der plads til den nye data?
+			while( gl.data.downloadBufferPointLimit - gl.datalist.datasize < result.length){ // er der plads til den nye data?
 				setTimeout(()=>{}, 1000)
 			}	
 				
@@ -216,32 +212,47 @@ window.onload = function () {
 				//gl.data.realColors[colorindex++] = result[lineindex][4];
 				//gl.data.realColors[colorindex++] = result[lineindex][5];
 
-				
-				/*let hash = pointTo64bit([result[lineindex][0],result[lineindex][1],result[lineindex][2]])
-				if(hashtestobject[hash] === undefined){
-					hashtestobject[hash] = Array();
-					hashtestobject[hash].push(hash.toString(2).length)
-					hashtestobject[hash].push(hash.toString(2))
+				if(tests < 10) {
+					tests++;
+					let hash = pointTo64bit([result[lineindex][0],result[lineindex][1],result[lineindex][2]])
+					
+					if(hashtestobject[hash] === undefined){
+						hashtestobject[hash] = Array();
+						hashtestobject[hash].push(hash.toString(2).length)
+						hashtestobject[hash].push(hash.toString(2).padStart(64,'0'))
+					}
+					hashtestobject[hash].push([result[lineindex][0],result[lineindex][1],result[lineindex][2]])
+					if(tests == 9){
+						console.log(hashtestobject) ;
+					}
 				}
-				hashtestobject[hash].push([result[lineindex][0],result[lineindex][1],result[lineindex][2]])
-				*/
 				gl.data.indices[lineindex] = lineindex;
 				gl.data.segmentIndices[lineindex] = result[lineindex][6];
 				gl.data.length = lineindex;
-//////TESTING/////const key = ""+gl.data.vertices[verticeindex-2]+""+gl.data.vertices[verticeindex-1]+""+gl.data.vertices[verticeindex];if(printtest){if(counter % step === 0){hashMap.set(key, lineindex);--samples;}if( samples < 1){printtest = false;}counter++;}else{hashMap.get(key);}
-				
+				//////TESTING/////const key = ""+gl.data.vertices[verticeindex-2]+""+gl.data.vertices[verticeindex-1]+""+gl.data.vertices[verticeindex];if(printtest){if(counter % step === 0){hashMap.set(key, lineindex);--samples;}if( samples < 1){printtest = false;}counter++;}else{hashMap.get(key);}
 			}
+			
 			gl.datalist.add(gl.data);
 		}
 		function pointTo64bit(point){
 
-										// get bitwise 2 compliment representaiton
-			let x = (Math.floor((point[0] - offset[0]) * invStepSize  ) >>> 0 ).toString(2)
+			if(!once){
+				once = true;
+				console.log("point[0] ",point[0],"gl.hash.offset[0] ",gl.hash.offset[0],"gl.hash.invStepSize[0] ",gl.hash.invStepSize[0])
+				console.log("point[0] - gl.hash.offset[0] :" , point[0] - gl.hash.offset[0]);
+				console.log("Math.floor((point[0] - gl.hash.offset[0]) :" , Math.floor(point[0] - gl.hash.offset[0]));
+				console.log("Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] :" , Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0]));
+				console.log(" (Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).toString(2) :" ,  (Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).toString(2));
+				console.log("padded: ",(Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).toString(2).substring((Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).length-20).padStart(20,'0'));
+			}
+										// get bitwise 2 compliment representation
+			let x = (Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).toString(2)
 			// truncate into bit number of 20 ciphers
 			x = x.substring(x.length-20).padStart(20,'0')
-			let y = (Math.floor((point[1] - offset[1]) * invStepSize  ) >>> 0 ).toString(2)
+
+			let y = (Math.floor((point[1] - gl.hash.offset[1]) * gl.hash.invStepSize[1]   ) >>>0 ).toString(2)
 			y = y.substring(y.length-20).padStart(20,'0')
-			let z = (Math.floor((point[2] - offset[2]) * invStepSize  ) >>> 0 ).toString(2)
+			let z = (Math.floor((point[2] - gl.hash.offset[2]) * gl.hash.invStepSize[2]   ) >>>0 ).toString(2)
 			z = z.substring(z.length-20).padStart(20,'0')
 			return BigInt.asUintN(64,BigInt('0b'+x+y+z));
 
@@ -251,6 +262,15 @@ window.onload = function () {
 			(UInt64)((point.Z - offset.Z ) * InvStepSize [level]) & 0xFFFFF
 
 			*/
+		}
+		function hashParameters(packagelist){
+			const divider = 1000;
+			for (let i = 0; i < 3; i++) {
+				gl.hash.stepSize[i] = (packagelist.max[i] - packagelist.min[i])/divider;
+				gl.hash.stepSize[i] = 200;
+				gl.hash.invStepSize[i] = 1/gl.hash.stepSize[i];
+				gl.hash.offset[i] = packagelist.min[i];
+			}
 		}
 	}
 }

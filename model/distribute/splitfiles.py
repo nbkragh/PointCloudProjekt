@@ -2,14 +2,28 @@ import math
 import os, os.path
 import random
 import json
-import sys
+import shutil
 import colorsys
 
+packageslistdestination = "model\distribute\packageslist.json"
+if os.path.exists(packageslistdestination):
+	os.remove(packageslistdestination)
+packagedict = {	"started" : False, "numberOffiles" : 10, "files" : []}
+MINCoord = [math.inf,math.inf,math.inf]
+MAXCoord = [-math.inf,-math.inf,-math.inf]
+def setMINMAX(coordinates):
+	for i in range(3):
+		if coordinates[i] < MINCoord[i]:
+			MINCoord[i] = coordinates[i]
+		if coordinates[i] > MAXCoord[i]:
+			MAXCoord[i] = coordinates[i]
 
 # simple version for working with CWD
 folder = "model\distribute\lobby_1\Annotations"
 
 newfolder = os.path.join(folder,"output")
+if os.path.exists(newfolder):
+	shutil.rmtree(newfolder)
 if not os.path.exists(newfolder):
 	print('creating', newfolder)
 	os.mkdir(newfolder)
@@ -19,15 +33,7 @@ segmentid = 1
 segmentdict = {}
 segmentdict[0] = {'name': 'no annotation', 'color':[0.0,0.0,0.0]}
 segmentfile = os.path.join(newfolder, 'annotations.json')
-packagedict = {}
-MINCoord = [math.inf,math.inf,math.inf]
-MAXCoord = [-math.inf,-math.inf,-math.inf]
-def setMINMAX(coordinates):
-	for i in range(3):
-		if coordinates[i] < MINCoord[i]:
-			MINCoord[i] = coordinates[i]
-		if coordinates[i] > MAXCoord[i]:
-			MAXCoord[i] = coordinates[i]
+
 MAXBYTESIZE = 1024 * 1024
 
 filesinfolder = [name for name in os.listdir(folder) if os.path.isfile(os.path.join(folder, name)) and name.endswith('.txt')]
@@ -59,9 +65,9 @@ for file in filesinfolder:
 	print(file,linenumber, str(segmentid))
 	segmentid += 1
 	filetext.close()
-print("number of points:", len(totallines), "MIN:", MINCoord,"MAX:",MAXCoord)
 shuffledtotallines = totallines.copy()
 random.shuffle(shuffledtotallines)
+""" 
 for i in range(5):
 		print(totallines[i])
 		print(sys.getsizeof(totallines[i]))
@@ -69,18 +75,19 @@ for i in range(5):
 		print('-------------------------------------')
 
 print('type of line', type(totallines[0]),'length of line ',len(totallines[0]),'size of line',sys.getsizeof(totallines[0]))
+ """
 outputsize = 0
 outputfilenumber = 0
 outputfilelinenumber = 0
 currentfile = outputtxt
 outputfile = open(currentfile.replace('.txt', '_'+str(outputfilenumber) + '.txt'),'ab')
-print (len(shuffledtotallines[0]))
 for line in shuffledtotallines:
 	outputfile.write(line)
 	outputsize += len(line)
 	outputfilelinenumber += 1
 	if outputsize+64 > MAXBYTESIZE:
 		outputfile.close()
+		packagedict["files"].append( {"name":'test_'+str(outputfilenumber) + '.txt'})
 		outputfilenumber += 1
 		currentfile = outputtxt
 		outputfile = open(currentfile.replace('.txt', '_'+str(outputfilenumber) + '.txt'),'ab')
@@ -88,65 +95,12 @@ for line in shuffledtotallines:
 		outputsize = 0
 		outputfilelinenumber = 0
 outputfile.close()
-print(segmentdict)
 with open(segmentfile, "w") as jsonfile:
 	jsonfile.write(json.dumps(segmentdict,indent=4))
+packagedict['min'] = MINCoord
+packagedict['max'] = MAXCoord
+print("number of points:", len(totallines), "MIN:", MINCoord,"MAX:",MAXCoord)
+print(packagedict)
+with open(packageslistdestination,"w") as jsonfile:
+	jsonfile.write(json.dumps(packagedict,indent=4))
 
-
-
-	
-
-""""
-aggregate = open(aggregatetxt,'w')
-aggregate.write(''.join(totallines))
-aggregate.close()
-
-aggregate = open(aggregatetxt,'r')
-aggregatelines = aggregate.readlines()
-
-# Data to be written
-dictionary ={
-	"name" : "sathiyajith",
-	"rollno" : 56,
-	"cgpa" : 8.6,
-	"phonenumber" : "9976770500"
-}
-  
-# Serializing json 
-json_object = json.dumps(dictionary, indent = 4)
-  
-# Writing to sample.json
-with open("sample.json", "w") as outfile:
-	outfile.write(json_object)
-
-"""
-""" with open("model\distribute\conferenceRoom_1.txt", "r") as f:
-	buff = []
-	i = 0
-	fileNumber = 0
-	for line in f:
-		if line.strip():  #skips the empty lines
-		   buff.append(line)
-		if  i % 5000 == 0 and i > 1000000:
-			print(i)
-			output = open('model/distribute/SPLITconfRooms%d.txt' % fileNumber,'w')
-			output.write(''.join(buff))
-			output.close()
-			fileNumber += 1
-			buff = [] #buffer reset 
-		i+=1 
-
-with open(path, mode) as f:
-  line = f.readline()
-  while line:
-	f.tell() #returns the location of the next line
-	line = f.readline()
-
-"""        
-
-
-
-
-#aggregate.close()
-
-#os.remove(aggregatetxt)

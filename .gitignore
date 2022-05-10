@@ -8,3 +8,4 @@ include/webgl-utils.js
 *.txt
 Icon
 .DS_Store
+model/distribute/packageslist.json
