@@ -46,13 +46,12 @@ class Node{
 }
 
 class History{
-	constructor(OriginalSegmentToAnnotation,annotationNames){
-		//{type: "singles", data: [...OriginalSingles]}
-		//{type: "segments", data : [...OriginalSegmentToAnnotation]}
+	constructor(gl, OriginalSegmentToAnnotation,annotationNames){
+		this.gl = gl;
 		this.OriginalSegmentToAnnotation = OriginalSegmentToAnnotation;
 		this.changeStack = Array();
 		this.annotationNames = annotationNames;
-		this.sumOfSegmentsChanges ;
+		this.changeSum = new Map();
 		this.changeStackHead = 0;
 	}
 	doSegmentsChange(segmentIndex, from, to){
@@ -76,8 +75,9 @@ class History{
 	}
 
 	updateChanges(){
+		this.updateChangesSum(this.changeStack[this.changeStackHead]);
 		this.changeStackHead++;
-
+		console.log("history.updateChanges:", ...this.changeStack);
 		//this.updateSumOfSegmentChanges(this.changeStack[this.changeStackHead]);
 		//this.sumOfSegmentChanges()
 		//console.log("change after",this.changeStackHead,...this.changeStack )
@@ -86,25 +86,41 @@ class History{
 	undoChange(){
 		//console.log("undoSegmentsChange before",this.segmentsHead,...this.segmentsStack )
 		if(this.changeStackHead > 0){
+			//this.updateChangesSum(this.changeStack[this.changeStackHead])
 			--this.changeStackHead;
 			//this.updateSumOfSegmentChanges(this.changeStack[this.changeStackHead]);
 			
 			//this.sumOfSegmentChanges();
 			//console.log("undo change",this.changeStackHead,...this.changeStack )
+			
 			return this.changeStack[this.changeStackHead]
+			
 		}else{
 			return null;
 		}
 		
 	}
 
-	updateSumOfSegmentChanges(segments){
+	updateChangesSum(change){
+		if(change.type == "single"){
+			var x = gl.data.singlePointVertices[change.id];
+			var y = gl.data.singlePointVertices[change.id+1]; 
+			var z = gl.data.singlePointVertices[change.id+2];
+
+			this.changeSum.set('single:'+x+y+z, change);
+			if(change.to ===change.original){
+				this.changeSum.delete('single:'+x+y+z);
+			}
+			
+		}
+		
+		/*
 		this.sumOfSegmentsChanges = Array();
 		for (let i = 0; i < this.changeStack[0].length; i++) {
 			if(segments[i] !== this.changeStack[0][i] ){
 				this.sumOfSegmentsChanges[i] = "Segment "+this.changeStack[0][i]+" changed to "+this.annotationNames[segments[i]];
 			}
-		}
+		}*/
 	}
 	sumOfSegmentChanges(){
 		var changestring = "";

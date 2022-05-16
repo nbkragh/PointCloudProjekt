@@ -35,21 +35,25 @@ function initEventHandlers(gl, canvas) {
 		var x = ev.clientX, y = ev.clientY;
 		// Start dragging if a mouse is in <canvas>
 		var rect = ev.target.getBoundingClientRect();
-		if (rect.left <= x && x < rect.right && rect.top <= y && y < rect.bottom) {
+		
+		current_action = ev.button + 1;
+		// man skal holde ctrl ned for at orbit trackball
+		if(current_action == 1 && !ev.ctrlKey){
+			current_action = -1;
+		}
+		if (rect.left <= x && x < rect.right && rect.top <= y && y < rect.bottom
+			&& (current_action < 4 && current_action > 0)
+			) {
 			lastX = x; lastY = y;
 			dragging = true;
-			current_action = ev.button + 1;
 		}
 	};
-
+	// Mouse is released
 	document.body.onmouseup = function (ev) {
-		var x = ev.clientX, y = ev.clientY;
-		//if (x === lastX && y === lastY) {
-			qinc.setIdentity();
-		//}
+		qinc.setIdentity();
 		dragging = false;
 		current_action = 0;
-	}; // Mouse is released
+	}; 
 
 	var g_last = Date.now();
 	canvas.onmousemove = function (ev) {
@@ -132,7 +136,10 @@ function initEventHandlers(gl, canvas) {
 		if(!gl.cameramoving){
 			const pixel = pickPixel(event);
 			const clickedSegmentIndex = pixel[3];
-			if(document.getElementById('toggle_single').checked && clickedSegmentIndex < 255 && gl.chosenAnnotationIndex !== null){
+			if(document.getElementById('toggle_single').checked 
+			&& clickedSegmentIndex < 255 
+			&& gl.chosenAnnotationIndex !== null){
+				// TODO håndter hvis der klikkes med samme farve valgt som punktet har i forvejen
 				handleSinglePointChange(pixel);
 /*				const key = ''+pixel[0]+''+pixel[1]+''+pixel[2];	
 				var singlesIndex;

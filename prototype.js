@@ -29,6 +29,7 @@ window.onload = function () {
 	gl.data.singlePointIndices = new Int16Array(gl.data.singlePointLimit);
 	gl.data.singlePointNext = 1;
 	gl.data.singlePointCoordToIndex = new Map();
+	
 	gl.data.annotationColors = Array();				// Array index = Annotation index
 	gl.data.segmentToAnnotationMapping = Array();	//Array index = segmentindex, Array value = Annotation index
 	
@@ -286,7 +287,7 @@ async function loadSegments(gl, path){
 			names[key] =  data[key].name;
 			gl.AnnotationsSidebar.addElement(key, data[key].name, [...data[key].color]);
 		});
-		gl.history = new History(gl.data.segmentToAnnotationMapping,names);
+		gl.history = new History(gl ,gl.data.segmentToAnnotationMapping,names);
 		
 		setSegmentToAnnotionTextureData(gl, gl.data.segmentToAnnotationMapping);
 		setAnnotationColorsTextureData(gl,gl.data.annotationColors);
@@ -334,8 +335,8 @@ function handleSinglePointChange(pixel){
 		
 		singlesIndex = mappedPriorSinglesIndex;
 		priorColorIndex = gl.data.singlePointColorIndices[singlesIndex];
-		updatePointInSinglesBufferData(gl, singlesIndex, gl.chosenAnnotationIndex, null )
-	} else{
+		updatePointInSinglesBufferData(gl, singlesIndex, gl.chosenAnnotationIndex, clickedSegmentIndex )
+	} else if(gl.chosenAnnotationIndex !== clickedSegmentIndex){
 		singlesIndex = gl.data.singlePointNext;
 		priorColorIndex = clickedAnnotationIndex;
 		addPointToSinglesBufferData(gl, pixel);
@@ -346,8 +347,7 @@ function handleSinglePointChange(pixel){
 }
 function addPointToSinglesBufferData(gl, newPoint){
 	gl.bindVertexArray(gl.buffers.singlesVAO);
-	const key = ''+newPoint[0]+''+newPoint[1]+''+newPoint[2];	
-	gl.data.singlePointCoordToIndex.set(key, gl.data.singlePointNext);
+	const key = ''+newPoint[0]+''+newPoint[1]+''+newPoint[2];
 
 	gl.data.singlePointVertices[(gl.data.singlePointNext*3)] = newPoint[0];
 	gl.data.singlePointVertices[(gl.data.singlePointNext*3)+1] = newPoint[1];
@@ -364,7 +364,7 @@ function addPointToSinglesBufferData(gl, newPoint){
 	gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, gl.data.singlePointIndices, gl.STATIC_DRAW);
 
 	gl.data.singlePointCoordToIndex.set(key, gl.data.singlePointNext);
-
+	console.log("addPointToSinglesBufferData",gl.data.singlePointCoordToIndex);
 	gl.data.singlePointNext++;
 	gl.bindVertexArray(null);
 }
@@ -373,17 +373,24 @@ function updatePointInSinglesBufferData(gl, pointID, newAnnotationColorID, origi
 	gl.data.singlePointColorIndices[pointID] = newAnnotationColorID;
 	gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointColorIndices);
 	gl.bufferData(gl.ARRAY_BUFFER, gl.data.singlePointColorIndices, gl.STATIC_DRAW);
-
+	gl.data.singlePointIndices[pointID] = pointID;
+	gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlePointIndices);
+	gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, gl.data.singlePointIndices, gl.STATIC_DRAW);
+	
+	
+	const key = ''+gl.data.singlePointVertices[(pointID)*3]+''+gl.data.singlePointVertices[(pointID)*3+1]+''+gl.data.singlePointVertices[(pointID)*3+2];
+	//gl.data.singlePointCoordToIndex.set(key, pointID);
 	if(originalAnnotationColorID === newAnnotationColorID){
 		//TODO udvid med korrekt opdatering af singles buffer
 		gl.data.singlePointIndices[pointID] = -1;
 		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlePointIndices);
 		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, gl.data.singlePointIndices, gl.STATIC_DRAW);
-		const key = ''+gl.data.singlePointVertices[(pointID)*3]+''+gl.data.singlePointVertices[(pointID)*3+1]+''+gl.data.singlePointVertices[(pointID)*3+2];
+		//const key = ''+gl.data.singlePointVertices[(pointID)*3]+''+gl.data.singlePointVertices[(pointID)*3+1]+''+gl.data.singlePointVertices[(pointID)*3+2];
 		gl.data.singlePointCoordToIndex.delete(key);
-		console.log(gl.data.singlePointCoordToIndex)
 
 	}
+	console.log("updatePointInSinglesBufferData",gl.data.singlePointCoordToIndex);
+	
 	gl.bindVertexArray(null);
 }
 
