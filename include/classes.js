@@ -78,55 +78,56 @@ class History{
 		this.updateChangesSum(this.changeStack[this.changeStackHead]);
 		this.changeStackHead++;
 		console.log("history.updateChanges:", ...this.changeStack);
-		//this.updateSumOfSegmentChanges(this.changeStack[this.changeStackHead]);
-		//this.sumOfSegmentChanges()
-		//console.log("change after",this.changeStackHead,...this.changeStack )
 	}
 
 	undoChange(){
 		//console.log("undoSegmentsChange before",this.segmentsHead,...this.segmentsStack )
+		
+		var lastchange = null;
 		if(this.changeStackHead > 0){
-			//this.updateChangesSum(this.changeStack[this.changeStackHead])
 			--this.changeStackHead;
-			//this.updateSumOfSegmentChanges(this.changeStack[this.changeStackHead]);
-			
-			//this.sumOfSegmentChanges();
-			//console.log("undo change",this.changeStackHead,...this.changeStack )
-			
-			return this.changeStack[this.changeStackHead]
-			
-		}else{
-			return null;
+			lastchange = this.changeStack[this.changeStackHead];
+			this.removeFromChangeSum(lastchange);
+			var priorchange = undefined;
+			for(let i = 0 ; i < this.changeStackHead; i++){
+				if(this.changeStack[i].id === lastchange.id){
+					priorchange = this.changeStack[i];
+				}
+			}
+			if(priorchange !== undefined){
+				this.updateChangesSum(priorchange);
+			}
 		}
+
+		this.sumOfSegmentChanges();
+		return lastchange;
 		
 	}
+	removeFromChangeSum(change){
+		var x = gl.data.singlePointVertices[change.id];
+		var y = gl.data.singlePointVertices[change.id+1]; 
+		var z = gl.data.singlePointVertices[change.id+2];
 
+		this.changeSum.delete('single:'+x+y+z, change);
+	}
 	updateChangesSum(change){
-		if(change.type == "single"){
-			var x = gl.data.singlePointVertices[change.id];
-			var y = gl.data.singlePointVertices[change.id+1]; 
-			var z = gl.data.singlePointVertices[change.id+2];
+		var x = gl.data.singlePointVertices[change.id];
+		var y = gl.data.singlePointVertices[change.id+1]; 
+		var z = gl.data.singlePointVertices[change.id+2];
 
-			this.changeSum.set('single:'+x+y+z, change);
-			if(change.to ===change.original){
-				this.changeSum.delete('single:'+x+y+z);
-			}
-			
-		}
-		
-		/*
-		this.sumOfSegmentsChanges = Array();
-		for (let i = 0; i < this.changeStack[0].length; i++) {
-			if(segments[i] !== this.changeStack[0][i] ){
-				this.sumOfSegmentsChanges[i] = "Segment "+this.changeStack[0][i]+" changed to "+this.annotationNames[segments[i]];
-			}
-		}*/
+		this.changeSum.set('single:'+x+y+z, change);
+		this.sumOfSegmentChanges();
 	}
 	sumOfSegmentChanges(){
-		var changestring = "";
-		this.sumOfSegmentsChanges.forEach(change => {
-			if (change){
-				changestring += change+"\n";
+		var changestring = "report:\n";
+		this.changeSum.forEach(change => {
+			if (change.type === "segments" && this.OriginalSegmentToAnnotation[change.id] !== change.to ){
+				changestring += "Segment "+this.annotationNames[change.id]+" id:"+change.id+" skifter annotation";
+				changestring += " til "+ this.annotationNames[change.to]+" id:"+change.to+"\n";
+			}else if(change.type == "single" && change.to !== change.original){
+				changestring += "punkt id:"+change.id+" skifter annotation fra";
+				changestring += " "+this.annotationNames[change.from]+" id:"+change.from;
+				changestring += " til "+this.annotationNames[change.to]+" id:"+change.to+"\n";
 			}
 		});
 		console.log(changestring)

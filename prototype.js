@@ -6,6 +6,8 @@ window.onload = function () {
     }
     if (!gl.getExtension('EXT_color_buffer_float')) {console.log('Warning: Unable to use extension EXT_color_buffer_float');}
 	gl.canvas = canvas;
+	gl.enable(gl.POLYGON_OFFSET_FILL);
+	gl.polygonOffset(1.0, 1.0); 
 	
 	fps = new FPS(window,document);
 	
@@ -80,7 +82,8 @@ window.onload = function () {
 			gl.bindFramebuffer(gl.FRAMEBUFFER, gl.pickingFrameBuffer);
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, gl.progressive_FrameBuffer);
-			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);	
+
 			drawCloudData(gl,gl.lastdrawingsize);
 			gl.cameramoving = false;
 
@@ -88,12 +91,15 @@ window.onload = function () {
 
 		}else /*if(gl.datalist.datasize > 0) */{
 			//console.log('business as usual')
+	
 			const data = gl.datalist.pop();
-			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-			setBuffers(gl);
-			drawCloudData(gl,data?.length);
-		
+			if(data !== null){					
+				setBuffers(gl);
+				drawCloudData(gl,data?.length);
+			}else{
+				drawCanvas(gl);
+			}
+			
 		} 
 		function setBuffers(gl){
 			gl.bindVertexArray(gl.buffers.progressiveVAO);
@@ -113,6 +119,8 @@ window.onload = function () {
 
 		}	
 		function drawCloudData(gl, to){
+			
+			
 			gl.lastdrawingsize = to ? to: 0;
 			gl.useProgram(gl.progressive_program);
 			gl.bindVertexArray(gl.buffers.progressiveVAO);
@@ -126,7 +134,13 @@ window.onload = function () {
 			gl.bindFramebuffer(gl.FRAMEBUFFER, gl.pickingFrameBuffer);
 			gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
 			gl.drawElements(gl.POINTS, to, gl.UNSIGNED_INT, 0);
+			drawCanvas(gl);
 			
+			
+		}
+		function drawCanvas(gl){
+			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);	
 			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 			gl.useProgram(gl.canvas_program);
 			gl.bindVertexArray(gl.buffers.canvasVAO);
@@ -138,7 +152,6 @@ window.onload = function () {
 			gl.uniformMatrix4fv(gl.sV, false, flatten(gl.Vvalues));
 			gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlePointIndices);
 			gl.drawElements(gl.POINTS, gl.data.singlePointNext, gl.UNSIGNED_SHORT, 0);
-			
 		}
 	}
 
@@ -224,7 +237,7 @@ window.onload = function () {
 					}
 					hashtestobject[hash].push([result[lineindex][0],result[lineindex][1],result[lineindex][2]])
 					if(tests == 9){
-						console.log(hashtestobject) ;
+						//console.log(hashtestobject) ;
 					}
 				}
 				gl.data.indices[lineindex] = lineindex;
@@ -237,7 +250,7 @@ window.onload = function () {
 		}
 		function pointTo64bit(point){
 
-			if(!once){
+/* 			if(!once){
 				once = true;
 				console.log("point[0] ",point[0],"gl.hash.offset[0] ",gl.hash.offset[0],"gl.hash.invStepSize[0] ",gl.hash.invStepSize[0])
 				console.log("point[0] - gl.hash.offset[0] :" , point[0] - gl.hash.offset[0]);
@@ -245,7 +258,7 @@ window.onload = function () {
 				console.log("Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] :" , Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0]));
 				console.log(" (Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).toString(2) :" ,  (Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).toString(2));
 				console.log("padded: ",(Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).toString(2).substring((Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).length-20).padStart(20,'0'));
-			}
+			} */
 										// get bitwise 2 compliment representation
 			let x = (Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).toString(2)
 			// truncate into bit number of 20 ciphers
@@ -287,7 +300,7 @@ async function loadSegments(gl, path){
 			names[key] =  data[key].name;
 			gl.AnnotationsSidebar.addElement(key, data[key].name, [...data[key].color]);
 		});
-		gl.history = new History(gl ,gl.data.segmentToAnnotationMapping,names);
+		gl.history = new History(gl ,gl.data.segmentToAnnotationMapping, names);
 		
 		setSegmentToAnnotionTextureData(gl, gl.data.segmentToAnnotationMapping);
 		setAnnotationColorsTextureData(gl,gl.data.annotationColors);
@@ -308,12 +321,20 @@ async function loadSegments(gl, path){
 	////////////// brugt af canvas.onclick i navigation.js
 function handleSegmentToAnnotionChange(gl,clickedSegmentIndex){
 	const priorAnnotationIndex = gl.data.segmentToAnnotationMapping[clickedSegmentIndex];
-	setSegmentToAnnotionTextureData(gl,clickedSegmentIndex,gl.chosenAnnotationIndex)
+	updateSegmentToAnnotionTextureData(gl,clickedSegmentIndex,gl.chosenAnnotationIndex)
 	gl.history.doSegmentsChange(clickedSegmentIndex, priorAnnotationIndex,gl.chosenAnnotationIndex);
 
 }
+function setSegmentToAnnotionTextureData(gl, data){
+	gl.data.segmentToAnnotationMapping = Uint32Array.from(data);
+	gl.activeTexture(gl.TEXTURE1);
+	gl.bindTexture(gl.TEXTURE_2D,gl.segmentsToAnnotationsTexture);
+	annotations = Uint32Array.from(gl.data.segmentToAnnotationMapping);
+	gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI , 1, annotations.length, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, annotations);
+	gl.cameramoving = true;
+}
 
-function setSegmentToAnnotionTextureData(gl,clickedSegmentIndex, annotationIndex){
+function updateSegmentToAnnotionTextureData(gl,clickedSegmentIndex, annotationIndex){
 	gl.data.segmentToAnnotationMapping[clickedSegmentIndex] = annotationIndex;
 	gl.activeTexture(gl.TEXTURE1);
 	gl.bindTexture(gl.TEXTURE_2D,gl.segmentsToAnnotationsTexture);
@@ -386,7 +407,7 @@ function updatePointInSinglesBufferData(gl, pointID, newAnnotationColorID, origi
 		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.buffers.singlePointIndices);
 		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, gl.data.singlePointIndices, gl.STATIC_DRAW);
 		//const key = ''+gl.data.singlePointVertices[(pointID)*3]+''+gl.data.singlePointVertices[(pointID)*3+1]+''+gl.data.singlePointVertices[(pointID)*3+2];
-		gl.data.singlePointCoordToIndex.delete(key);
+		//gl.data.singlePointCoordToIndex.delete(key);
 
 	}
 	console.log("updatePointInSinglesBufferData",gl.data.singlePointCoordToIndex);

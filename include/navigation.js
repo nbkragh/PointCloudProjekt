@@ -137,7 +137,7 @@ function initEventHandlers(gl, canvas) {
 			const pixel = pickPixel(event);
 			const clickedSegmentIndex = pixel[3];
 			if(document.getElementById('toggle_single').checked 
-			&& clickedSegmentIndex < 255 
+			&& clickedSegmentIndex < 255 && clickedSegmentIndex > 0
 			&& gl.chosenAnnotationIndex !== null){
 				// TODO håndter hvis der klikkes med samme farve valgt som punktet har i forvejen
 				handleSinglePointChange(pixel);
@@ -158,7 +158,7 @@ function initEventHandlers(gl, canvas) {
 				
 				gl.history.doSinglesChange(singlesIndex, priorColorIndex ,gl.chosenAnnotationIndex, clickedAnnotationIndex)
 */
-			}else if(clickedSegmentIndex < 255 && gl.chosenAnnotationIndex !== null){ 
+			}else if(clickedSegmentIndex < 255 && clickedSegmentIndex > 0 && gl.chosenAnnotationIndex !== null){ 
 				//const priorAnnotationIndex = gl.data.segmentToAnnotationMapping[clickedSegmentIndex];
 				//gl.data.segmentToAnnotationMapping[clickedSegmentIndex] = gl.chosenAnnotationIndex;
 				handleSegmentToAnnotionChange(gl, clickedSegmentIndex);
@@ -174,7 +174,7 @@ function initEventHandlers(gl, canvas) {
 			var prior = gl.history.undoChange();
 			console.log("crtil+z: ", prior)
 			if(prior?.type === "segments"){
-				setSegmentToAnnotionTextureData(gl,prior.id,prior.from);
+				updateSegmentToAnnotionTextureData(gl,prior.id,prior.from);
 			}else if(prior !== null){
 				updatePointInSinglesBufferData(gl, prior.id, prior.from, prior.original);
 			}
