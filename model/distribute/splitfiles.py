@@ -82,7 +82,7 @@ outputfilelinenumber = 0
 currentfile = outputtxt
 outputfile = open(currentfile.replace('.txt', '_'+str(outputfilenumber) + '.txt'),'ab')
 for line in shuffledtotallines:
-	outputfile.write(line)
+	outputfile.write(line.replace('\n'.encode(), (' '+str(outputfilelinenumber)+'\n').encode()))
 	outputsize += len(line)
 	outputfilelinenumber += 1
 	if outputsize+64 > MAXBYTESIZE:

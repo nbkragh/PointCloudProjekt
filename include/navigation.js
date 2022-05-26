@@ -135,7 +135,7 @@ function initEventHandlers(gl, canvas) {
 	canvas.onclick = function(event){
 		if(!gl.cameramoving){
 			const pixel = pickPixel(event);
-			const clickedSegmentIndex = pixel[3];
+			const clickedSegmentIndex = pixel[3] & gl.alphaComponent.segmentidbits;
 			if(document.getElementById('toggle_single').checked 
 			&& clickedSegmentIndex < 255 && clickedSegmentIndex > 0
 			&& gl.chosenAnnotationIndex !== null){

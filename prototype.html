@@ -43,7 +43,7 @@
 
 		uniform sampler2D annotationColorTexture;
 		uniform usampler2D segmentToAnnotationTexture;
-		layout(location = 2) in float a_SegmentTexCoord;
+		layout(location = 2) in uint a_SegmentTexCoord;
 		
 		uniform mat4 P;
         uniform mat4 V;
@@ -52,11 +52,14 @@
         void main(){
             gl_Position = P*V*M*a_Position;
 			gl_PointSize = 40.0*(1.0-0.53*atan(gl_Position.z));
-			if(a_SegmentTexCoord >= 0.0){
-				uint annotationColorIndex = texelFetch(segmentToAnnotationTexture, ivec2(0, round(a_SegmentTexCoord)),0).r;
+			if(a_SegmentTexCoord >= uint(0)){
+				uint segmentid = a_SegmentTexCoord & uint(0x3FF);
+				uint annotationColorIndex = texelFetch(segmentToAnnotationTexture, ivec2(0, segmentid),0).r;
 				v_Color.xyz = texelFetch(annotationColorTexture, ivec2(0, annotationColorIndex ), 0).xyz;
 			}else{
-				//v_Color.xyz = a_RealColor.xyz;
+				v_Color.x = abs(a_Position.x / ( 0.953 - -6.397 ));
+				v_Color.y = abs(a_Position.y / (5.462 - 0.836 ));
+				v_Color.z = abs(a_Position.z / (3.06 - -0.006  ));
 			}
 			v_Color.a = 1.0;
         }
@@ -82,9 +85,9 @@
 	  <script id="picking-vertex-shader" type="x-shader/x-vertex">#version 300 es
 		precision highp float; 
         layout(location = 0) in vec4 a_Position;
-		out vec4 v_Color;
+		flat out ivec4 v_Color;
 
-		layout(location = 2) in float a_SegmentTexCoord;
+		layout(location = 2) in uint a_SegmentTexCoord;
 		
 		uniform mat4 P;
         uniform mat4 V;
@@ -93,15 +96,17 @@
         void main(){
             gl_Position = P*V*M*a_Position;
 			gl_PointSize = 40.0*(1.0-0.53*atan(gl_Position.z));
-			v_Color.xyz = a_Position.xyz;
-			v_Color.a = a_SegmentTexCoord;
+			v_Color.x = int(a_Position.x*1000.0);
+			v_Color.y = int(a_Position.y*1000.0);
+			v_Color.z = int(a_Position.z*1000.0);
+			v_Color.a = int(a_SegmentTexCoord);
 			
         }
     </script>
     <script id="picking-fragment-shader" type="x-shader/x-fragment">#version 300 es
 		precision highp float; 
-        in vec4 v_Color;
-		out vec4 outColor;
+        flat in ivec4 v_Color;
+		out ivec4 outColor;
 
 		void main() {
             float dist = distance(gl_PointCoord, vec2(0.5, 0.5));

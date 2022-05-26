@@ -65,12 +65,12 @@ class History{
 		
 		this.updateChanges();
 	}
-	doSinglesChange(singlesIndex, from , to, original){
+	doSinglesChange(singlesIndex, from , to, original, niveau, punktpakkeindex){
 		if(this.changeStackHead < this.changeStack.length){
 			//console.log("this.segmentsHead < this.segmentsStack.length - 1",...this.segmentsStack)
 			this.changeStack = this.changeStack.slice(0,this.changeStackHead)
 		}
-		this.changeStack.push({type: "single", 'id': singlesIndex, 'from': from, 'to' : to, 'original': original});
+		this.changeStack.push({type: "single", 'id': singlesIndex, 'from': from, 'to' : to, 'original': original, 'niveau': niveau, 'pakkeid' : punktpakkeindex});
 		this.updateChanges();
 	}
 

@@ -22,8 +22,8 @@ window.onload = function () {
 	gl.data.indices = new Uint32Array(gl.bufferPointLimit);
 	gl.data.vertices = new Float32Array(gl.bufferPointLimit*3);
 	//gl.data.realColors = new Float32Array(gl.bufferPointLimit*3);
-	gl.data.segmentIndices = new Float32Array(gl.bufferPointLimit);
-	gl.data.hashIds = new BigInt64Array(gl.bufferPointLimit);
+	gl.data.segmentIndices = new Uint32Array(gl.bufferPointLimit);
+	//gl.data.hashIds = new BigInt64Array(gl.bufferPointLimit);
 
 	gl.data.singlePointLimit = 500;
 	gl.data.singlePointVertices = new Float32Array(gl.data.singlePointLimit*3); 
@@ -48,6 +48,11 @@ window.onload = function () {
 	gl.hash.invStepSize = [];
 	gl.hash.offset = [];
 	
+	gl.niveau = 2;
+	gl.alphaComponent = {};
+	gl.alphaComponent.niveaubits = 0x3C000000;			// 4 bit
+	gl.alphaComponent.pointpackageindexbits = 0x3FFFC00;// 16 bit
+	gl.alphaComponent.segmentidbits = 0x3FF ;//10 bit
 	gl.history;
 	
 	gl.AnnotationsSidebar = new AnnotationsSidebar(gl);
@@ -80,7 +85,10 @@ window.onload = function () {
 		if(gl.cameramoving){
 			gl.nextPackage = 0;
 			gl.bindFramebuffer(gl.FRAMEBUFFER, gl.pickingFrameBuffer);
-			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+			//gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+			gl.clearBufferiv(gl.COLOR, 0, [0, 0, 0, 0]); 	// skal bruges i stedet for gl.clear() når det er en INT tekstur
+			//gl.clearBufferfv(gl.DEPTH, 0, [1000000000000]);	// depthbuffer skal også clears 
+			gl.clear(gl.DEPTH_BUFFER_BIT);	
 			gl.bindFramebuffer(gl.FRAMEBUFFER, gl.progressive_FrameBuffer);
 			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);	
 
@@ -140,8 +148,7 @@ window.onload = function () {
 		}
 		function drawCanvas(gl){
 			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);	
-			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+			gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 			gl.useProgram(gl.canvas_program);
 			gl.bindVertexArray(gl.buffers.canvasVAO);
 			gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
@@ -155,10 +162,13 @@ window.onload = function () {
 		}
 	}
 
-	////////////////////////////////////////////////////
-	const hashtestobject = Object();
+	//////////////////////////////////////////////////// INDLÆSNING//////////////////////////////////////////
+
+	/*const hashtestobject = Object();
 	var tests = 0;
-	var once = false;
+	var once = false;*/
+	
+
 	async function download(gl, path){
 		gl.downloading = true;
 		if(Object.keys(gl.packageList).length === 0){
@@ -169,9 +179,9 @@ window.onload = function () {
 			}).then( data =>{
 				
 				gl.packageList = data;
-				/////////TESTING//hashParameters(data);
-				/////////TESTING//gl.hash.offset = gl.packageList.min;
-				/////////TESTING//console.log(gl.hash,gl.packageList);
+				/////////TESTING//
+				hashParameters(data);
+				console.log(gl.hash,gl.packageList);
 			}); 
 		}
 		if(gl.nextPackage < gl.packageList.files?.length){ // more non-rendered packages ?
@@ -208,7 +218,7 @@ window.onload = function () {
 			gl.numberofDataLines = lines.length;
 			return result;
 		}
-		
+
 		function toBufferData(result, gl){
 			while( gl.data.downloadBufferPointLimit - gl.datalist.datasize < result.length){ // er der plads til den nye data?
 				setTimeout(()=>{}, 1000)
@@ -222,11 +232,21 @@ window.onload = function () {
 				gl.data.vertices[verticeindex++] = parseFloat(result[lineindex][1]).toPrecision(4);
 				gl.data.vertices[verticeindex++] = parseFloat(result[lineindex][2]).toPrecision(4);
 				
+				gl.data.indices[lineindex] = lineindex;
+
+				let niveau = (gl.niveau << (10+16)) & gl.alphaComponent.niveaubits // 4 bit
+				let pointpackageindex =  (result[lineindex][7] << 10) & gl.alphaComponent.pointpackageindexbits ;// 16 bit
+				let segmentid= result[lineindex][6] & gl.alphaComponent.segmentidbits ;//10 bit
+
+				gl.data.segmentIndices[lineindex] = niveau | pointpackageindex | segmentid;
+				
+				gl.data.length = lineindex;	// streaming liste node længde
+
 				//gl.data.realColors[colorindex++] = result[lineindex][3];
 				//gl.data.realColors[colorindex++] = result[lineindex][4];
 				//gl.data.realColors[colorindex++] = result[lineindex][5];
 
-				if(tests < 10) {
+				/*if(tests < 10) {
 					tests++;
 					let hash = pointTo64bit([result[lineindex][0],result[lineindex][1],result[lineindex][2]])
 					
@@ -239,18 +259,15 @@ window.onload = function () {
 					if(tests == 9){
 						//console.log(hashtestobject) ;
 					}
-				}
-				gl.data.indices[lineindex] = lineindex;
-				gl.data.segmentIndices[lineindex] = result[lineindex][6];
-				gl.data.length = lineindex;
+				}*/
+				
 				//////TESTING/////const key = ""+gl.data.vertices[verticeindex-2]+""+gl.data.vertices[verticeindex-1]+""+gl.data.vertices[verticeindex];if(printtest){if(counter % step === 0){hashMap.set(key, lineindex);--samples;}if( samples < 1){printtest = false;}counter++;}else{hashMap.get(key);}
 			}
-			
 			gl.datalist.add(gl.data);
 		}
-		function pointTo64bit(point){
+/* 		function pointTo64bit(point){
 
-/* 			if(!once){
+			if(!once){
 				once = true;
 				console.log("point[0] ",point[0],"gl.hash.offset[0] ",gl.hash.offset[0],"gl.hash.invStepSize[0] ",gl.hash.invStepSize[0])
 				console.log("point[0] - gl.hash.offset[0] :" , point[0] - gl.hash.offset[0]);
@@ -258,7 +275,7 @@ window.onload = function () {
 				console.log("Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] :" , Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0]));
 				console.log(" (Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).toString(2) :" ,  (Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).toString(2));
 				console.log("padded: ",(Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).toString(2).substring((Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).length-20).padStart(20,'0'));
-			} */
+			} 
 										// get bitwise 2 compliment representation
 			let x = (Math.floor((point[0] - gl.hash.offset[0]) * gl.hash.invStepSize[0] ) >>>0 ).toString(2)
 			// truncate into bit number of 20 ciphers
@@ -269,23 +286,15 @@ window.onload = function () {
 			let z = (Math.floor((point[2] - gl.hash.offset[2]) * gl.hash.invStepSize[2]   ) >>>0 ).toString(2)
 			z = z.substring(z.length-20).padStart(20,'0')
 			return BigInt.asUintN(64,BigInt('0b'+x+y+z));
-
+*/
 			/**
 			(UInt64)((point.X - offset.X ) * InvStepSize [level]) << 40 & 0xFFFFF0000000000 |
 			(UInt64)((point.Y - offset.Y ) * InvStepSize [level]) << 20 & 0xFFFFF00000 |
 			(UInt64)((point.Z - offset.Z ) * InvStepSize [level]) & 0xFFFFF
 
-			*/
-		}
-		function hashParameters(packagelist){
-			const divider = 1000;
-			for (let i = 0; i < 3; i++) {
-				gl.hash.stepSize[i] = (packagelist.max[i] - packagelist.min[i])/divider;
-				gl.hash.stepSize[i] = 200;
-				gl.hash.invStepSize[i] = 1/gl.hash.stepSize[i];
-				gl.hash.offset[i] = packagelist.min[i];
-			}
-		}
+			
+		}*/
+
 	}
 }
 async function loadSegments(gl, path){
@@ -346,7 +355,9 @@ function updateSegmentToAnnotionTextureData(gl,clickedSegmentIndex, annotationIn
 
 function handleSinglePointChange(pixel){
 	const key = ''+pixel[0]+''+pixel[1]+''+pixel[2];
-	const clickedSegmentIndex = pixel[3];
+	const niveau = pixel[3] & gl.alphaComponent.niveaubits;
+	const punktpakkeindex = parseInt(pixel[3]) & gl.alphaComponent.pointpackageindexbits ;
+	const clickedSegmentIndex = parseInt(pixel[3]) & gl.alphaComponent.segmentidbits;
 	const clickedAnnotationIndex = gl.data.segmentToAnnotationMapping[clickedSegmentIndex];
 				
 	var singlesIndex;
@@ -363,7 +374,7 @@ function handleSinglePointChange(pixel){
 		addPointToSinglesBufferData(gl, pixel);
 	}
 	
-	gl.history.doSinglesChange(singlesIndex, priorColorIndex ,gl.chosenAnnotationIndex, clickedAnnotationIndex)
+	gl.history.doSinglesChange(singlesIndex, priorColorIndex ,gl.chosenAnnotationIndex, clickedAnnotationIndex, niveau, punktpakkeindex)
 
 }
 function addPointToSinglesBufferData(gl, newPoint){
@@ -399,7 +410,7 @@ function updatePointInSinglesBufferData(gl, pointID, newAnnotationColorID, origi
 	gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, gl.data.singlePointIndices, gl.STATIC_DRAW);
 	
 	
-	const key = ''+gl.data.singlePointVertices[(pointID)*3]+''+gl.data.singlePointVertices[(pointID)*3+1]+''+gl.data.singlePointVertices[(pointID)*3+2];
+	//const key = ''+gl.data.singlePointVertices[(pointID)*3]+''+gl.data.singlePointVertices[(pointID)*3+1]+''+gl.data.singlePointVertices[(pointID)*3+2];
 	//gl.data.singlePointCoordToIndex.set(key, pointID);
 	if(originalAnnotationColorID === newAnnotationColorID){
 		//TODO udvid med korrekt opdatering af singles buffer
@@ -421,16 +432,18 @@ function pickPixel(event) {
 	var rect = event.target.getBoundingClientRect();
 	var x = event.clientX - rect.left;
 	var y = rect.bottom - event.clientY;
-	var texel = new Float32Array(4);
+	var texel = new Int32Array(4);
 	
 	gl.bindFramebuffer(gl.FRAMEBUFFER, gl.pickingFrameBuffer);
-	gl.readPixels(x, y, 1, 1, gl.RGBA, gl.FLOAT, texel);
+	gl.readPixels(x, y, 1, 1, gl.RGBA_INTEGER, gl.INT, texel);
 	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+	texel = [texel[0]/1000, texel[1]/1000,texel[2]/1000, texel[3]];
 
 	if(gl?.data?.annotationColors.length > 0){ // are they even loaded ?
 		updateGUI(texel);
 	}
-	updatePointMarker(Float32Array.from([texel[0],texel[1],texel[2]]));
+	updatePointMarker(texel);
 	
 	return texel;
 
@@ -439,17 +452,80 @@ function pickPixel(event) {
 		gl.useProgram(gl.singles_program);
 		gl.bindVertexArray(gl.buffers.singlesVAO);
 		gl.bindBuffer(gl.ARRAY_BUFFER, gl.buffers.singlePointVertices);
-		gl.bufferSubData(gl.ARRAY_BUFFER, 0, newPosition, 0);
+		gl.bufferSubData(gl.ARRAY_BUFFER, 0, Float32Array.from( [newPosition[0],newPosition[1],newPosition[2]]), 0);
 		gl.bindVertexArray(null);
 	}
 
 	function updateGUI(texel){
-		var segmentIndex = texel[3]
+		var segmentIndex = texel[3]  & gl.alphaComponent.segmentidbits ;
+		if(texel[3] != 0){
+			exstractDataFromBits(texel[3])
+
+		 	console.log(toSHUSHhash(texel).toString(2),"\n------------------------------------------------");
+		}
 		var csscolor = "rgb("+(gl.data.annotationColors[gl.data.segmentToAnnotationMapping[segmentIndex]][0]*255).toString()+", "
 			+(gl.data.annotationColors[gl.data.segmentToAnnotationMapping[segmentIndex]][1]*255).toString()+", "
 			+(gl.data.annotationColors[gl.data.segmentToAnnotationMapping[segmentIndex]][2]*255).toString()+")" ;
 		document.getElementById("sample").style.backgroundColor = csscolor;
-		document.getElementById("sampledata").innerHTML = ""+texel[0]+" , "+texel[1]+" , "+texel[2];
+		document.getElementById("sampledata").innerHTML = ""+texel[0]+" , "+texel[1]+" , "+texel[2]+" , "+segmentIndex+" = "+segmentIndex.toString(2)+
+		"<br>"+texel[3].toString(2);
 	
 	}
 }
+
+
+function exstractDataFromBits(bits){
+	let niveau = (bits & gl.alphaComponent.niveaubits ) >> (10+16)  					//  4 bit
+	let pointpackageindex =  (bits & gl.alphaComponent.pointpackageindexbits)  >> 10;	// 16 bit
+	let segmentid = bits & gl.alphaComponent.segmentidbits ;							// 10 bit
+	console.log(niveau , pointpackageindex , segmentid);
+	return [niveau ,pointpackageindex , segmentid];
+}
+
+
+function hashParameters(packagelist){
+	let min = packagelist.min[0];
+	let max = packagelist.max[0];
+	for (let i = 0; i < 3; i++) {
+		min = min > packagelist.min[i] ? packagelist.min[i] : min;
+		max = max < packagelist.max[i] ? packagelist.max[i] : max;
+		gl.hash.offset[i] = packagelist.min[i];
+	}
+	gl.hash.stepSize[0] = (max - min);
+	gl.hash.invStepSize[0] = 1.0/gl.hash.stepSize[0];
+
+	gl.hash.stepSize[1] = gl.hash.stepSize[0]/2;
+	gl.hash.invStepSize[1] = 1.0/gl.hash.stepSize[1];
+
+	gl.hash.stepSize[2] = gl.hash.stepSize[1]/2;
+	gl.hash.invStepSize[2] = 1.0/gl.hash.stepSize[2];
+}
+
+function toSHUSHhash(point){
+	point = Float32Array.of(...point);
+	let x =point[0] - gl.hash.offset[0];
+	x = x * gl.hash.invStepSize[gl.niveau];
+	//x = x >>> 0;
+	x = Math.floor(x);
+	x = x.toString(2);
+
+	// truncate into bit number of 20 ciphers
+	x = x.substring(x.length-20).padStart(20,'0')
+
+	let y = (Math.floor((point[1] - gl.hash.offset[1]) * gl.hash.invStepSize[gl.niveau]  ) ).toString(2)
+	y = y.substring(y.length-20).padStart(20,'0');
+
+	let z = (Math.floor((point[2] - gl.hash.offset[2]) * gl.hash.invStepSize[gl.niveau]  ) ).toString(2)
+	z = z.substring(z.length-20).padStart(20,'0');
+
+	console.log(x+" "+y+" "+z);
+	//return BigInt('0b'+x+y+z);
+	return BigInt.asUintN(64,BigInt('0b'+"0000"+x+y+z));
+
+	/**
+			(UInt64)((point.X - offset.X ) * InvStepSize [level]) << 40 & 0xFFFFF0000000000 |
+			(UInt64)((point.Y - offset.Y ) * InvStepSize [level]) << 20 & 0xFFFFF00000 |
+			(UInt64)((point.Z - offset.Z ) * InvStepSize [level]) & 0xFFFFF		
+	*/
+}
+

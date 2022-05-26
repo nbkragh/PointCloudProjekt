@@ -7,7 +7,7 @@
 function setup(gl){
 	
 	gl.enable(gl.DEPTH_TEST);
-	gl.clearColor(0.0, 0.0, 0.0, 0.0);
+	//gl.clearColor(0, 0, 0, 0);
 	
 	gl.nav = {};
 	gl.nav.eye = vec3(-10.0, 2.0, -2.0);
@@ -65,7 +65,7 @@ function setup(gl){
 		//gl.buffers.realColors = gl.createBuffer();
 		//if (!initArrayBuffer(gl,gl.buffers.realColors, gl.bufferPointLimit*Float32Array.BYTES_PER_ELEMENT*3, 3, gl.FLOAT, 'a_RealColor', gl.progressive_program,gl.DYNAMIC_DRAW)) {return -1}
 		gl.buffers.segmentColorIndices = gl.createBuffer();
-		if (!initArrayBuffer(gl, gl.buffers.segmentColorIndices, gl.bufferPointLimit*Float32Array.BYTES_PER_ELEMENT, 1, gl.FLOAT, 'a_SegmentTexCoord', gl.progressive_program,gl.DYNAMIC_DRAW)) {return -1}
+		if (!initArrayBuffer(gl, gl.buffers.segmentColorIndices, gl.bufferPointLimit*Uint32Array.BYTES_PER_ELEMENT, 1, gl.UNSIGNED_INT, 'a_SegmentTexCoord', gl.progressive_program,gl.DYNAMIC_DRAW)) {return -1}
 		
 		
 		gl.buffers.index = gl.createBuffer();
@@ -228,10 +228,10 @@ function setup(gl){
 		
 		
 		const level = 0;
-		const internalFormat = gl.RGBA32F;
+		const internalFormat = gl.RGBA32I;
 		const border = 0;
-		const format = gl.RGBA;
-		const type = gl.FLOAT;
+		const format = gl.RGBA_INTEGER;
+		const type = gl.INT;
 		const data = null;
 		gl.texImage2D(gl.TEXTURE_2D, level, internalFormat,
 						width, height, border,
