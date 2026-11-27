@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <head> <meta charset="UTF-8">
-    <script src="include/initShaders.js"></script>
-    <script src="include/MV.js"></script>
-	<script src="include/setup.js"></script>
+	<link rel="icon" href="data:,">
     <script src="include/webgl-utils.js"></script>
+	<script src="include/setup.js"></script>
+	<script src="include/MV.js"></script>
     <script src="include/quaternion.js"></script>
 	<script src="include/classes.js"></script>
+	<script src="include/initShaders.js"></script>
+
 	<script src="include/navigation.js"></script>
 
 	<script id="canvas-vertex-shader" type="x-shader/x-vertex">#version 300 es
@@ -156,53 +158,70 @@
 
 	<script src="prototype.js"></script>
 	<style>
+		* {
+			box-sizing: border-box;
+		}
 		html,body{
-			height: 99.5%;
+			height: 100%;
 			overflow: hidden;
+			margin:0;
+			background: lightgray;
+			width: 100%;
 			padding:0;
+		}
+		body {
+			display: flex;
 		}
 		h4{
 			width: 100%;
-			padding-left: 300pt;
+			text-align: center;
 		}
-		canvas{
+		#c{
 			border: 0.1em solid black;
-			width:1024;
-			height:768;
-			margin:auto;
+			display: block;
+			width: 95%;
+			max-width: 1280px;
+			height: auto;
+			aspect-ratio: 16 / 9;
+			margin: 1rem auto;
+			padding: 1rem;
+			background: white;
 		}
 		#annotationtiles {
-			float: left;
+			flex: 0 0 15vw;
+			width: 15vw;
 			list-style-type: none;
 			list-style-position: inside;
 			margin:  0 ;
 			padding: 0;
-			min-width:15%;
 			overflow-y: scroll;
 			height: 100%;
+			font-size: 1vw;
 		}
-		.annotationelement{
-			width: auto;
-			height: 25px;
-			padding: 0;
+		#annotationtiles > .annotationelement{
+			width: 15vw;
+			height: 2vw;
+			padding: 1vw;
+			gap: 0.2vw;
 			display: flex;
 			flex-direction: row;
 			justify-content: space-between;
 			align-items: center;
+			font-size: 1vw;
+		}
+		#annotationtiles button {
+			width: 7vw;
+			font-size: 0.8vw;
+			
+			height: 1.6vw;
 		}
 		#annotationtiles> li:first-child{
 			color:aliceblue;
 		}
 		#annotationtiles> .chosen{
-			height: 40px;
+			height: 2.5vw;
 		}
-		#rightside{
-			width: fit-content;
-			height: 100%;
-			overflow: hidden;
-			padding: 0 0 0 40pt;
-			position: relative;
-		}
+
 		#sample{
 			width:75px;
 			height:75px;
@@ -222,7 +241,7 @@
 	<div id="rightside">
 		<h4> &ThickSpace; Prototype &ThickSpace; </h4>
 
-		<canvas id="c"  width="1024" height="768"></canvas>
+		<canvas id="c" width="1280" height="720"></canvas>
 		<br>
 		<input type="checkbox" id="toggle_single">
 		<label for="toggle_single">Toggle Single Point Change</label>
@@ -230,8 +249,8 @@
 		<p id="fps"></p>
 		<p id="sampledata">null</p>
 		<div id="sample"><p>Offscreenbuffer readpixel()</p></div>
-
 	</div>
+
 </body>
 
 </html>

@@ -430,8 +430,8 @@ function updatePointInSinglesBufferData(gl, pointID, newAnnotationColorID, origi
 
 function pickPixel(event) {
 	var rect = event.target.getBoundingClientRect();
-	var x = event.clientX - rect.left;
-	var y = rect.bottom - event.clientY;
+	var x = Math.floor((event.clientX - rect.left) * gl.canvas.width / rect.width);
+	var y = Math.floor((rect.bottom - event.clientY) * gl.canvas.height / rect.height);
 	var texel = new Int32Array(4);
 	
 	gl.bindFramebuffer(gl.FRAMEBUFFER, gl.pickingFrameBuffer);
